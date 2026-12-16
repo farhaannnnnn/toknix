@@ -17,7 +17,7 @@ export default function Home() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#635BFF] text-white">
             <Zap size={20} fill="currentColor" />
           </div>
-          <span className="text-xl font-bold tracking-tight">TokenWise</span>
+          <span className="text-xl font-bold tracking-tight">Toknix</span>
         </Link>
 
         <div className="hidden items-center gap-9 text-sm font-medium text-slate-600 md:flex">
@@ -275,7 +275,7 @@ export default function Home() {
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-slate-500">
-              TokenWise looks beyond model prices to uncover practical ways
+              Toknix looks beyond model prices to uncover practical ways
               to reduce your AI infrastructure costs.
             </p>
           </div>
@@ -373,10 +373,10 @@ export default function Home() {
           <div>
             <div className="flex items-center gap-2 text-xl font-bold text-slate-900">
               <span className="text-[#635BFF]">ϟ</span>
-              TokenWise
+              Toknix
             </div>
             <p className="mt-2 text-sm text-slate-500">
-              Make Every Token Count.
+              Every Token. Better Spent.
             </p>
           </div>
 
@@ -387,13 +387,13 @@ export default function Home() {
             <a href="#features" className="transition hover:text-[#635BFF]">
               Features
             </a>
-            <a href="mailto:hello@tokenwise.app" className="transition hover:text-[#635BFF]">
+            <a href="mailto:hello@Toknix.app" className="transition hover:text-[#635BFF]">
               Contact
             </a>
           </div>
 
           <p className="text-sm text-slate-400">
-            © 2026 TokenWise. All rights reserved.
+            © 2026 Toknix. All rights reserved.
           </p>
         </div>
       </footer>
