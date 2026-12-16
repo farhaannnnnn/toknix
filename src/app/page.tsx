@@ -3,22 +3,22 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  ChevronDown,
   Sparkles,
   Zap,
 } from "lucide-react";
+import Link from "next/link";
 
 export default function Home() {
   return (
     <main className="min-h-screen bg-[#F8FAFC] text-[#101828]">
       {/* Navbar */}
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-10">
-        <a href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#635BFF] text-white">
             <Zap size={20} fill="currentColor" />
           </div>
           <span className="text-xl font-bold tracking-tight">TokenWise</span>
-        </a>
+        </Link>
 
         <div className="hidden items-center gap-9 text-sm font-medium text-slate-600 md:flex">
           <a href="#how-it-works" className="transition hover:text-[#635BFF]">
@@ -54,7 +54,7 @@ export default function Home() {
           </h1>
 
           <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
-            Your AI bills shouldn't be a mystery. Analyze your LLM usage,
+            Your AI bills shouldn&apos;t be a mystery. Analyze your LLM usage,
             discover cheaper alternatives, and cut costs without compromising
             quality.
           </p>
@@ -186,6 +186,66 @@ export default function Home() {
       </section>
 
       {/* Provider strip */}
+      {/* How It Works */}
+      <section id="how-it-works" className="bg-[#F8FAFC] py-24">
+        <div className="mx-auto max-w-7xl px-6 lg:px-10">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="text-sm font-bold uppercase tracking-[0.2em] text-[#635BFF]">
+              Simple process
+            </span>
+            <h2 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">
+              Less guessing.
+              <span className="block text-[#635BFF]">More saving.</span>
+            </h2>
+            <p className="mt-5 text-lg leading-8 text-slate-500">
+              Find out where your AI budget goes and how much you could save.
+              Three simple steps. No complicated setup.
+            </p>
+          </div>
+
+          <div className="mt-16 grid gap-8 md:grid-cols-3">
+            {[
+              {
+                number: "01",
+                title: "Describe your workload",
+                description:
+                  "Tell us which models you use, your request volume, token usage, and the tasks you're running.",
+                icon: "01",
+              },
+              {
+                number: "02",
+                title: "Analyze your spending",
+                description:
+                  "Our cost engine compares model prices and identifies opportunities across caching, batching, and routing.",
+                icon: "02",
+              },
+              {
+                number: "03",
+                title: "Discover your savings",
+                description:
+                  "Get a detailed breakdown of your potential savings, recommended models, and optimization strategies.",
+                icon: "03",
+              },
+            ].map((step) => (
+              <div
+                key={step.number}
+                className="rounded-3xl border border-slate-200 bg-white p-8 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-200/60"
+              >
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-lg font-bold text-[#635BFF]">
+                  {step.icon}
+                </div>
+                <p className="mt-8 text-sm font-bold tracking-widest text-slate-400">
+                  STEP {step.number}
+                </p>
+                <h3 className="mt-3 text-xl font-bold">{step.title}</h3>
+                <p className="mt-4 leading-7 text-slate-500">
+                  {step.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
       <section className="border-y border-slate-200 bg-white py-9">
         <div className="mx-auto max-w-7xl px-6 text-center lg:px-10">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
@@ -201,6 +261,142 @@ export default function Home() {
           </div>
         </div>
       </section>
+            {/* Features */}
+      <section id="features" className="bg-white py-24">
+        <div className="mx-auto max-w-7xl px-6 lg:px-10">
+          <div className="max-w-2xl">
+            <span className="text-sm font-bold uppercase tracking-[0.2em] text-[#635BFF]">
+              Built for smarter AI spending
+            </span>
+
+            <h2 className="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              Every dollar has
+              <span className="block text-[#635BFF]">room to work harder.</span>
+            </h2>
+
+            <p className="mt-5 text-lg leading-8 text-slate-500">
+              TokenWise looks beyond model prices to uncover practical ways
+              to reduce your AI infrastructure costs.
+            </p>
+          </div>
+
+          <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icon: "↗",
+                title: "Smarter model choices",
+                description:
+                  "Find lower-cost models that can handle your workload without compromising the quality you need.",
+                tag: "MODEL OPTIMIZATION",
+              },
+              {
+                icon: "⌁",
+                title: "Prompt caching",
+                description:
+                  "Identify repeated prompt content and estimate how much provider-specific caching could save.",
+                tag: "TOKEN EFFICIENCY",
+              },
+              {
+                icon: "◷",
+                title: "Batch processing",
+                description:
+                  "Discover savings on requests that don't need an immediate response and can wait for batch processing.",
+                tag: "LOWER PROCESSING COST",
+              },
+              {
+                icon: "⇄",
+                title: "Intelligent routing",
+                description:
+                  "Route different tasks to suitable models instead of paying frontier-model prices for everything.",
+                tag: "SMARTER WORKFLOWS",
+              },
+            ].map((feature) => (
+              <div
+                key={feature.title}
+                className="group rounded-3xl border border-slate-200 bg-[#F8FAFC] p-7 transition-all duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:bg-white hover:shadow-xl hover:shadow-indigo-100/50"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-2xl font-bold text-[#635BFF]">
+                  {feature.icon}
+                </div>
+
+                <p className="mt-8 text-[10px] font-bold tracking-[0.16em] text-[#635BFF]">
+                  {feature.tag}
+                </p>
+
+                <h3 className="mt-3 text-xl font-bold text-slate-900">
+                  {feature.title}
+                </h3>
+
+                <p className="mt-4 text-sm leading-7 text-slate-500">
+                  {feature.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+            {/* Final CTA */}
+      <section className="bg-[#101828] px-6 py-24">
+        <div className="mx-auto max-w-4xl text-center">
+          <span className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-300">
+            Your AI budget deserves better
+          </span>
+
+          <h2 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl">
+            Stop overpaying for AI.
+            <span className="block text-indigo-400">
+              Start optimizing today.
+            </span>
+          </h2>
+
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-300">
+            Discover how much your AI workloads could save with smarter
+            model choices, caching, batching, and routing.
+          </p>
+
+          <a
+            href="#"
+            className="mt-10 inline-flex items-center rounded-xl bg-[#635BFF] px-8 py-4 font-semibold text-white transition hover:bg-indigo-500"
+          >
+            Analyze my AI costs →
+          </a>
+
+          <p className="mt-5 text-sm text-slate-400">
+            Free to use. No account required.
+          </p>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-200 bg-white px-6 py-10">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2 text-xl font-bold text-slate-900">
+              <span className="text-[#635BFF]">ϟ</span>
+              TokenWise
+            </div>
+            <p className="mt-2 text-sm text-slate-500">
+              Make Every Token Count.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-6 text-sm text-slate-500">
+            <a href="#how-it-works" className="transition hover:text-[#635BFF]">
+              How it works
+            </a>
+            <a href="#features" className="transition hover:text-[#635BFF]">
+              Features
+            </a>
+            <a href="mailto:hello@tokenwise.app" className="transition hover:text-[#635BFF]">
+              Contact
+            </a>
+          </div>
+
+          <p className="text-sm text-slate-400">
+            © 2026 TokenWise. All rights reserved.
+          </p>
+        </div>
+      </footer>
     </main>
   );
 }
