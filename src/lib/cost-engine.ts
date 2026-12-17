@@ -44,6 +44,14 @@ type TaskType =
 
 type QualityTier = ModelPricing["tier"];
 
+type EffectivePricing = {
+  inputPrice: number;
+  outputPrice: number;
+  cachedInputPrice?: number;
+  batchInputPrice?: number;
+  batchOutputPrice?: number;
+};
+
 // --------------------------------------------------
 // INPUT NORMALISATION
 // --------------------------------------------------
@@ -77,12 +85,11 @@ function normalizeTask(task: string): TaskType {
 function normalizeQuality(quality: string): string {
   const value = quality.toLowerCase();
 
-  if (value.includes("frontier")) return "frontier";
+  if (value.includes("frontier")) {
+    return "frontier";
+  }
 
-  if (
-    value.includes("cheap") ||
-    value.includes("cheapest")
-  ) {
+  if (value.includes("cheap") || value.includes("cheapest")) {
     return "cheap";
   }
 
@@ -90,7 +97,9 @@ function normalizeQuality(quality: string): string {
 }
 
 function clampPercentage(value: number): number {
-  if (!Number.isFinite(value)) return 0;
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
 
   return Math.min(100, Math.max(0, value));
 }
@@ -112,6 +121,50 @@ function findModel(
 }
 
 // --------------------------------------------------
+// EFFECTIVE PRICING RESOLUTION
+// --------------------------------------------------
+
+function getEffectivePricing(
+  model: ModelPricing,
+  inputTokens: number,
+  pricingDate: Date,
+): EffectivePricing {
+  let pricing: EffectivePricing = {
+    inputPrice: model.inputPrice,
+    outputPrice: model.outputPrice,
+    cachedInputPrice: model.cachedInputPrice,
+    batchInputPrice: model.batchInputPrice,
+    batchOutputPrice: model.batchOutputPrice,
+  };
+
+  // Apply future pricing when its effective date is reached.
+  if (
+    model.futurePricing &&
+    pricingDate.getTime() >=
+      new Date(`${model.futurePricing.effectiveFrom}T00:00:00Z`).getTime()
+  ) {
+    pricing = {
+      ...pricing,
+      ...model.futurePricing,
+    };
+  }
+
+  // Apply long-context pricing when input tokens exceed
+  // the model's published context pricing threshold.
+  if (
+    model.longContextPricing &&
+    inputTokens > model.longContextPricing.threshold
+  ) {
+    pricing = {
+      ...pricing,
+      ...model.longContextPricing,
+    };
+  }
+
+  return pricing;
+}
+
+// --------------------------------------------------
 // TASK-AWARE QUALITY RULES
 // --------------------------------------------------
 
@@ -122,7 +175,7 @@ function getAllowedTiers(
   const normalizedQuality = normalizeQuality(quality);
   const normalizedTask = normalizeTask(task);
 
-  // Frontier quality never permits a downgrade
+  // Frontier quality never permits a downgrade.
   if (normalizedQuality === "frontier") {
     return ["frontier"];
   }
@@ -131,15 +184,10 @@ function getAllowedTiers(
   // These are Toknix product assumptions, not benchmark guarantees.
   const taskTiers: Record<TaskType, QualityTier[]> = {
     chat: ["frontier", "mid", "small"],
-
     classification: ["frontier", "mid", "small"],
-
     summarization: ["frontier", "mid", "small"],
-
     code: ["frontier", "mid"],
-
     rag: ["frontier", "mid"],
-
     agentic: ["frontier", "mid"],
   };
 
@@ -150,13 +198,12 @@ function getAllowedTiers(
     return allowed;
   }
 
-  // Cheapest that works:
-  // Prefer small models where permitted.
+  // Cheapest that works: prefer small models where permitted.
   if (allowed.includes("small")) {
     return ["small"];
   }
 
-  // For more demanding tasks, mid is the lowest permitted tier.
+  // For demanding tasks, mid is the lowest permitted tier.
   return ["mid"];
 }
 
@@ -169,51 +216,65 @@ function calculateStandardCost(
   requests: number,
   inputTokens: number,
   outputTokens: number,
+  pricingDate: Date,
 ): number {
+  const pricing = getEffectivePricing(
+    model,
+    inputTokens,
+    pricingDate,
+  );
+
   return (
-    (requests * inputTokens * model.inputPrice) / MILLION +
-    (requests * outputTokens * model.outputPrice) / MILLION
+    (requests * inputTokens * pricing.inputPrice) / MILLION +
+    (requests * outputTokens * pricing.outputPrice) / MILLION
   );
 }
 
 function calculateOptimizedUsageCost(
   model: ModelPricing,
   workload: WorkloadInput,
+  pricingDate: Date,
 ) {
   const requests = Math.max(0, workload.requests);
   const inputTokens = Math.max(0, workload.inputTokens);
   const outputTokens = Math.max(0, workload.outputTokens);
 
+  const pricing = getEffectivePricing(
+    model,
+    inputTokens,
+    pricingDate,
+  );
+
   const batchShare = clampPercentage(workload.batch) / 100;
   const cachingShare = clampPercentage(workload.caching) / 100;
 
-  // Split requests into separate groups.
-  // Caching is applied only to synchronous requests.
-  // Batch requests are never counted again for caching.
+  // Separate batch and synchronous requests.
+  // Caching applies only to synchronous requests.
+  // This prevents double-counting caching and batch savings.
 
   const batchRequests = requests * batchShare;
   const synchronousRequests = requests - batchRequests;
 
   const hasBatchPricing =
-    model.batchInputPrice !== undefined &&
-    model.batchOutputPrice !== undefined;
+    pricing.batchInputPrice !== undefined &&
+    pricing.batchOutputPrice !== undefined;
 
   const batchInputPrice = hasBatchPricing
-    ? model.batchInputPrice!
-    : model.inputPrice;
+    ? pricing.batchInputPrice!
+    : pricing.inputPrice;
 
   const batchOutputPrice = hasBatchPricing
-    ? model.batchOutputPrice!
-    : model.outputPrice;
+    ? pricing.batchOutputPrice!
+    : pricing.outputPrice;
 
-  // Batch processing cost
+  // Batch processing cost.
   const batchCost =
     (batchRequests *
       (inputTokens * batchInputPrice +
         outputTokens * batchOutputPrice)) /
     MILLION;
 
-  // Synchronous input tokens
+  // Synchronous input tokens.
   const cachedInputTokens =
     synchronousRequests * inputTokens * cachingShare;
 
@@ -221,31 +282,31 @@ function calculateOptimizedUsageCost(
     synchronousRequests * inputTokens * (1 - cachingShare);
 
   const synchronousInputCost =
-    (regularInputTokens * model.inputPrice) / MILLION;
+    (regularInputTokens * pricing.inputPrice) / MILLION;
 
   const cachedInputCost =
     (cachedInputTokens *
-      (model.cachedInputPrice ?? model.inputPrice)) /
+      (pricing.cachedInputPrice ?? pricing.inputPrice)) /
     MILLION;
 
-  // Synchronous output tokens
+  // Synchronous output tokens.
   const synchronousOutputCost =
-    (synchronousRequests * outputTokens * model.outputPrice) /
+    (synchronousRequests * outputTokens * pricing.outputPrice) /
     MILLION;
 
-  // Actual savings from caching
+  // Actual savings from caching.
   const cachingSavings =
-    model.cachedInputPrice !== undefined
+    pricing.cachedInputPrice !== undefined
       ? (cachedInputTokens *
-          (model.inputPrice - model.cachedInputPrice)) /
+          (pricing.inputPrice - pricing.cachedInputPrice)) /
         MILLION
       : 0;
 
-  // Actual savings from batch processing
+  // Actual savings from batch processing.
   const batchSavings = hasBatchPricing
     ? (batchRequests *
-        (inputTokens * (model.inputPrice - batchInputPrice) +
-          outputTokens * (model.outputPrice - batchOutputPrice))) /
+        (inputTokens * (pricing.inputPrice - batchInputPrice) +
+          outputTokens * (pricing.outputPrice - batchOutputPrice))) /
       MILLION
     : 0;
 
@@ -264,9 +325,11 @@ function calculateOptimizedUsageCost(
 // --------------------------------------------------
 // CROSS-PROVIDER MODEL RECOMMENDATION
 // --------------------------------------------------
+
 function findRecommendedModel(
   currentModel: ModelPricing,
   workload: WorkloadInput,
+  pricingDate: Date,
 ): ModelPricing {
   const normalizedQuality = normalizeQuality(workload.quality);
 
@@ -287,31 +350,42 @@ function findRecommendedModel(
     workload.requests,
     workload.inputTokens,
     workload.outputTokens,
+    pricingDate,
   );
 
   const currentOptimizedCost = calculateOptimizedUsageCost(
     currentModel,
     workload,
+    pricingDate,
   ).total;
 
   const candidates = pricingCatalog.filter((model) => {
-    if (model.id === currentModel.id) return false;
+    if (model.id === currentModel.id) {
+      return false;
+    }
 
-    if (!allowedTiers.includes(model.tier)) return false;
+    if (!allowedTiers.includes(model.tier)) {
+      return false;
+    }
 
-    // Only compare candidates that support the requested
-    // optimisation features.
+    const pricing = getEffectivePricing(
+      model,
+      workload.inputTokens,
+      pricingDate,
+    );
+
+    // Only compare candidates supporting requested optimisations.
     if (
       workload.caching > 0 &&
-      model.cachedInputPrice === undefined
+      pricing.cachedInputPrice === undefined
     ) {
       return false;
     }
 
     if (
       workload.batch > 0 &&
-      (model.batchInputPrice === undefined ||
-        model.batchOutputPrice === undefined)
+      (pricing.batchInputPrice === undefined ||
+        pricing.batchOutputPrice === undefined)
     ) {
       return false;
     }
@@ -321,10 +395,11 @@ function findRecommendedModel(
       workload.requests,
       workload.inputTokens,
       workload.outputTokens,
+      pricingDate,
     );
 
-    // A model recommendation must save money independently
-    // of caching, batch processing, or Meterline.
+    // Model recommendations must save money independently
+    // of caching, batch processing, and Meterline.
     return candidateStandardCost < currentStandardCost;
   });
 
@@ -332,6 +407,7 @@ function findRecommendedModel(
     const candidateCost = calculateOptimizedUsageCost(
       model,
       workload,
+      pricingDate,
     ).total;
 
     return candidateCost < currentOptimizedCost;
@@ -345,17 +421,18 @@ function findRecommendedModel(
     const candidateCost = calculateOptimizedUsageCost(
       candidate,
       workload,
+      pricingDate,
     ).total;
 
     const cheapestCost = calculateOptimizedUsageCost(
       cheapest,
       workload,
+      pricingDate,
     ).total;
 
     return candidateCost < cheapestCost ? candidate : cheapest;
   });
 }
-
 
 // --------------------------------------------------
 // INPUT VALIDATION
@@ -372,7 +449,9 @@ function validateWorkload(workload: WorkloadInput): void {
 
   for (const [label, value] of numericFields) {
     if (!Number.isFinite(value) || value < 0) {
-      throw new Error(`${label} must be a valid non-negative number.`);
+      throw new Error(
+        `${label} must be a valid non-negative number.`,
+      );
     }
   }
 
@@ -389,8 +468,13 @@ function validateWorkload(workload: WorkloadInput): void {
 
 export function calculateWorkloadCost(
   workload: WorkloadInput,
+  pricingDate: Date = new Date(),
 ): CostBreakdown {
   validateWorkload(workload);
+
+  if (Number.isNaN(pricingDate.getTime())) {
+    throw new Error("Pricing date must be a valid date.");
+  }
 
   const currentModel = findModel(
     workload.provider,
@@ -403,18 +487,20 @@ export function calculateWorkloadCost(
     );
   }
 
-  // 1. Current model cost without optimisation
+  // 1. Current model cost without optimisation.
   const currentSpend = calculateStandardCost(
     currentModel,
     workload.requests,
     workload.inputTokens,
     workload.outputTokens,
+    pricingDate,
   );
 
-  // 2. Find the cheapest eligible model across providers
+  // 2. Find the cheapest eligible model across providers.
   const recommendedModel = findRecommendedModel(
     currentModel,
     workload,
+    pricingDate,
   );
 
   const recommendationType =
@@ -424,12 +510,13 @@ export function calculateWorkloadCost(
         ? "downgrade"
         : "routing";
 
-  // 3. Model-only savings
+  // 3. Model-only savings.
   const modelOnlySpend = calculateStandardCost(
     recommendedModel,
     workload.requests,
     workload.inputTokens,
     workload.outputTokens,
+    pricingDate,
   );
 
   const modelSavings = Math.max(
@@ -437,15 +524,16 @@ export function calculateWorkloadCost(
     currentSpend - modelOnlySpend,
   );
 
-  // 4. Apply caching and batch optimisations
+  // 4. Apply caching and batch optimisations.
   const usageOptimization = calculateOptimizedUsageCost(
     recommendedModel,
     workload,
+    pricingDate,
   );
 
   const preMeterlineSpend = usageOptimization.total;
 
-  // 5. Apply Meterline's assumed 20% discount
+  // 5. Apply Meterline's assumed 20% discount.
   const meterlineSavings = workload.useMeterline
     ? preMeterlineSpend * METERLINE_DISCOUNT
     : 0;
@@ -455,7 +543,7 @@ export function calculateWorkloadCost(
     preMeterlineSpend - meterlineSavings,
   );
 
-  // 6. Total savings
+  // 6. Total savings.
   const savings = Math.max(
     0,
     currentSpend - optimizedSpend,
@@ -466,7 +554,7 @@ export function calculateWorkloadCost(
       ? (savings / currentSpend) * 100
       : 0;
 
-  // 7. Explain the recommendation
+  // 7. Explain the recommendation.
   let explanation: string;
 
   if (recommendationType === "none") {
@@ -481,7 +569,13 @@ export function calculateWorkloadCost(
   }
 
   if (workload.caching > 0) {
-    if (recommendedModel.cachedInputPrice !== undefined) {
+    const recommendedPricing = getEffectivePricing(
+      recommendedModel,
+      workload.inputTokens,
+      pricingDate,
+    );
+
+    if (recommendedPricing.cachedInputPrice !== undefined) {
       explanation +=
         ` Prompt caching is estimated to reduce input costs for ${workload.caching}% of synchronous requests.`;
     } else {
@@ -491,9 +585,15 @@ export function calculateWorkloadCost(
   }
 
   if (workload.batch > 0) {
+    const recommendedPricing = getEffectivePricing(
+      recommendedModel,
+      workload.inputTokens,
+      pricingDate,
+    );
+
     if (
-      recommendedModel.batchInputPrice !== undefined &&
-      recommendedModel.batchOutputPrice !== undefined
+      recommendedPricing.batchInputPrice !== undefined &&
+      recommendedPricing.batchOutputPrice !== undefined
     ) {
       explanation +=
         ` Batch pricing is applied to ${workload.batch}% of requests.`;
@@ -531,11 +631,14 @@ export function calculateWorkloadCost(
 // MULTI-WORKLOAD AGGREGATION
 // --------------------------------------------------
 
-export function calculateTotalCosts(workloads: WorkloadInput[]) {
+export function calculateTotalCosts(
+  workloads: WorkloadInput[],
+  pricingDate: Date = new Date(),
+) {
   const breakdowns = workloads.map((workload) => ({
     workloadId: workload.id,
     workloadName: workload.name,
-    ...calculateWorkloadCost(workload),
+    ...calculateWorkloadCost(workload, pricingDate),
   }));
 
   const total = breakdowns.reduce(

@@ -1,4 +1,3 @@
-
 import { describe, it, expect } from "vitest";
 import {
   calculateWorkloadCost,
@@ -34,6 +33,7 @@ describe("Toknix Cost Engine", () => {
     expect(result.recommendedModel).toBe("GPT-6.3 Astra");
     expect(result.recommendationType).toBe("none");
   });
+
   it("selects recommendations based on actual workload token volumes", () => {
     const inputHeavyWorkload: WorkloadInput = {
       ...sampleWorkload,
@@ -151,5 +151,77 @@ describe("Toknix Cost Engine", () => {
     expect(() => calculateWorkloadCost(workload)).toThrow(
       "Pricing not found",
     );
+  });
+
+  it("uses standard Gemini 3.1 Pro pricing at exactly 200,000 input tokens", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Gemini",
+      model: "gemini-3.1-pro-preview",
+      requests: 1,
+      inputTokens: 200000,
+      outputTokens: 0,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.4, 8);
+  });
+
+  it("uses higher Gemini 3.1 Pro pricing above 200,000 input tokens", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Gemini",
+      model: "gemini-3.1-pro-preview",
+      requests: 1,
+      inputTokens: 200001,
+      outputTokens: 0,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.800004, 8);
+  });
+
+  it("uses Gemini 3.8 Flash promotional pricing before January 1, 2027", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Gemini",
+      model: "gemini-3.8-flash",
+      requests: 1,
+      inputTokens: 1000000,
+      outputTokens: 1000000,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-31T23:59:59Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(4.5, 8);
+  });
+
+  it("uses updated Gemini 3.8 Flash pricing from January 1, 2027", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Gemini",
+      model: "gemini-3.8-flash",
+      requests: 1,
+      inputTokens: 1000000,
+      outputTokens: 1000000,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2027-01-01T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(9, 8);
   });
 });
