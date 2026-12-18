@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   calculateWorkloadCost,
   calculateTotalCosts,
+  getTopModelAlternatives,
   type WorkloadInput,
 } from "./cost-engine";
 
@@ -23,15 +24,15 @@ describe("Toknix Cost Engine", () => {
   it("calculates current model spending correctly", () => {
     const result = calculateWorkloadCost(sampleWorkload);
 
-    // 10,000 × (1,000 × $8 + 500 × $40) / 1,000,000
     expect(result.currentSpend).toBeCloseTo(280);
+    expect(result.optimizedSpend).toBeGreaterThanOrEqual(0);
   });
 
   it("does not recommend a cheaper model for frontier-only workloads", () => {
     const result = calculateWorkloadCost(sampleWorkload);
 
     expect(result.recommendedModel).toBe("GPT-6.3 Astra");
-    expect(result.recommendationType).toBe("none");
+    expect(result.modelSavings).toBe(0);
   });
 
   it("selects recommendations based on actual workload token volumes", () => {
@@ -77,7 +78,7 @@ describe("Toknix Cost Engine", () => {
   });
 
   it("calculates prompt caching savings", () => {
-    const workload = {
+    const workload: WorkloadInput = {
       ...sampleWorkload,
       caching: 50,
     };
@@ -88,7 +89,7 @@ describe("Toknix Cost Engine", () => {
   });
 
   it("calculates batch processing savings", () => {
-    const workload = {
+    const workload: WorkloadInput = {
       ...sampleWorkload,
       batch: 50,
     };
@@ -99,7 +100,7 @@ describe("Toknix Cost Engine", () => {
   });
 
   it("does not apply caching savings to batch requests", () => {
-    const workload = {
+    const workload: WorkloadInput = {
       ...sampleWorkload,
       caching: 50,
       batch: 50,
@@ -113,7 +114,7 @@ describe("Toknix Cost Engine", () => {
   });
 
   it("applies the Meterline discount only when selected", () => {
-    const workload = {
+    const workload: WorkloadInput = {
       ...sampleWorkload,
       useMeterline: true,
     };
@@ -127,7 +128,7 @@ describe("Toknix Cost Engine", () => {
   });
 
   it("aggregates multiple workloads", () => {
-    const secondWorkload = {
+    const secondWorkload: WorkloadInput = {
       ...sampleWorkload,
       id: "test-2",
       name: "Document Summarization",
@@ -143,7 +144,7 @@ describe("Toknix Cost Engine", () => {
   });
 
   it("throws an error for an unknown model", () => {
-    const workload = {
+    const workload: WorkloadInput = {
       ...sampleWorkload,
       model: "unknown-model",
     };
@@ -223,5 +224,76 @@ describe("Toknix Cost Engine", () => {
     );
 
     expect(result.currentSpend).toBeCloseTo(9, 8);
+  });
+
+  it("returns no alternatives for frontier-quality workloads", () => {
+    const alternatives = getTopModelAlternatives({
+      ...sampleWorkload,
+      quality: "frontier",
+    });
+
+    expect(alternatives).toEqual([]);
+  });
+
+  it("returns no more than three cheaper alternatives", () => {
+    const alternatives = getTopModelAlternatives({
+      ...sampleWorkload,
+      quality: "good",
+    });
+
+    expect(alternatives.length).toBeLessThanOrEqual(3);
+
+    alternatives.forEach((model) => {
+      expect(model.monthlySavings).toBeGreaterThan(0);
+      expect(model.monthlyCost).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it("sorts alternatives from lowest monthly cost to highest", () => {
+    const alternatives = getTopModelAlternatives({
+      ...sampleWorkload,
+      quality: "good",
+    });
+
+    for (let i = 1; i < alternatives.length; i++) {
+      expect(alternatives[i].monthlyCost).toBeGreaterThanOrEqual(
+        alternatives[i - 1].monthlyCost,
+      );
+    }
+  });
+
+  // TASK-SPECIFIC MODEL ELIGIBILITY TESTS
+
+  it.each([
+    ["chat", "Chat"],
+    ["summarization", "Summarisation"],
+    ["code", "Code generation"],
+    ["rag", "RAG"],
+    ["agentic", "Agentic workloads"],
+  ])(
+    "does not recommend small models for %s workloads",
+    (task) => {
+      const alternatives = getTopModelAlternatives({
+        ...sampleWorkload,
+        task,
+        quality: "good",
+      });
+
+      expect(
+        alternatives.some((model) => model.tier === "small"),
+      ).toBe(false);
+    },
+  );
+
+  it("allows small models for classification workloads", () => {
+    const alternatives = getTopModelAlternatives({
+      ...sampleWorkload,
+      task: "classification",
+      quality: "good",
+    });
+
+    expect(
+      alternatives.some((model) => model.tier === "small"),
+    ).toBe(true);
   });
 });

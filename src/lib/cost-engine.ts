@@ -30,6 +30,17 @@ export type CostBreakdown = {
   recommendationType: "downgrade" | "routing" | "none";
   explanation: string;
 };
+export type ModelAlternative = {
+  id: string;
+  name: string;
+  provider: string;
+  tier: "frontier" | "mid" | "small";
+  monthlyCost: number;
+  monthlySavings: number;
+  savingsPercentage: number;
+  supportsCaching: boolean;
+  supportsBatch: boolean;
+};
 
 const MILLION = 1_000_000;
 const METERLINE_DISCOUNT = 0.2;
@@ -183,13 +194,13 @@ function getAllowedTiers(
   // Conservative task-specific restrictions.
   // These are Toknix product assumptions, not benchmark guarantees.
   const taskTiers: Record<TaskType, QualityTier[]> = {
-    chat: ["frontier", "mid", "small"],
-    classification: ["frontier", "mid", "small"],
-    summarization: ["frontier", "mid", "small"],
-    code: ["frontier", "mid"],
-    rag: ["frontier", "mid"],
-    agentic: ["frontier", "mid"],
-  };
+  chat: ["frontier", "mid"],
+  classification: ["frontier", "mid", "small"],
+  summarization: ["frontier", "mid"],
+  code: ["frontier", "mid"],
+  rag: ["frontier", "mid"],
+  agentic: ["frontier", "mid"],
+};
 
   const allowed = taskTiers[normalizedTask];
 
@@ -432,6 +443,141 @@ function findRecommendedModel(
 
     return candidateCost < cheapestCost ? candidate : cheapest;
   });
+}
+// --------------------------------------------------
+// TOP 3 ALTERNATIVE MODEL COMPARISONS
+// --------------------------------------------------
+
+export function getTopModelAlternatives(
+  workload: WorkloadInput,
+  pricingDate: Date = new Date(),
+): ModelAlternative[] {
+  validateWorkload(workload);
+
+  if (Number.isNaN(pricingDate.getTime())) {
+    throw new Error("Pricing date must be a valid date.");
+  }
+
+  const currentModel = findModel(
+    workload.provider,
+    workload.model,
+  );
+
+  if (!currentModel) {
+    throw new Error(
+      `Pricing not found for ${workload.provider} / ${workload.model}.`,
+    );
+  }
+  if (normalizeQuality(workload.quality) === "frontier") {
+  return [];
+}
+
+  const allowedTiers = getAllowedTiers(
+    workload.quality,
+    workload.task,
+  );
+
+  const currentStandardCost = calculateStandardCost(
+    currentModel,
+    workload.requests,
+    workload.inputTokens,
+    workload.outputTokens,
+    pricingDate,
+  );
+
+  const currentOptimizedCost = calculateOptimizedUsageCost(
+    currentModel,
+    workload,
+    pricingDate,
+  ).total;
+
+  const meterlineMultiplier = workload.useMeterline
+    ? 1 - METERLINE_DISCOUNT
+    : 1;
+
+  const baselineSpend =
+    currentOptimizedCost * meterlineMultiplier;
+
+  return pricingCatalog
+    .filter((model) => {
+      if (model.id === currentModel.id) return false;
+
+      if (!allowedTiers.includes(model.tier)) return false;
+
+      const pricing = getEffectivePricing(
+        model,
+        workload.inputTokens,
+        pricingDate,
+      );
+
+      if (
+        workload.caching > 0 &&
+        pricing.cachedInputPrice === undefined
+      ) {
+        return false;
+      }
+
+      if (
+        workload.batch > 0 &&
+        (pricing.batchInputPrice === undefined ||
+          pricing.batchOutputPrice === undefined)
+      ) {
+        return false;
+      }
+
+      const standardCost = calculateStandardCost(
+        model,
+        workload.requests,
+        workload.inputTokens,
+        workload.outputTokens,
+        pricingDate,
+      );
+
+      return standardCost < currentStandardCost;
+    })
+    .map((model) => {
+      const pricing = getEffectivePricing(
+        model,
+        workload.inputTokens,
+        pricingDate,
+      );
+
+      const optimizedCost =
+        calculateOptimizedUsageCost(
+          model,
+          workload,
+          pricingDate,
+        ).total * meterlineMultiplier;
+
+      return {
+        id: model.id,
+        name: model.name,
+        provider: model.provider,
+        tier: model.tier,
+        monthlyCost: optimizedCost,
+        monthlySavings: Math.max(
+          0,
+          baselineSpend - optimizedCost,
+        ),
+        savingsPercentage:
+          baselineSpend > 0
+            ? Math.max(
+                0,
+                ((baselineSpend - optimizedCost) /
+                  baselineSpend) *
+                  100,
+              )
+            : 0,
+        supportsCaching:
+          pricing.cachedInputPrice !== undefined,
+        supportsBatch:
+          pricing.batchInputPrice !== undefined &&
+          pricing.batchOutputPrice !== undefined,
+      };
+    })
+    .filter((model) => model.monthlySavings > 0)
+    .sort((a, b) => a.monthlyCost - b.monthlyCost)
+    .slice(0, 3);
 }
 
 // --------------------------------------------------
