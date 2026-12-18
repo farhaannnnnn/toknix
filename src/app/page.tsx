@@ -1,4 +1,3 @@
-
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,20 +23,23 @@ export default function Home() {
           <a href="#how-it-works" className="transition hover:text-[#635BFF]">
             How it works
           </a>
+
           <a href="#features" className="transition hover:text-[#635BFF]">
             Features
           </a>
+
           <a href="#about" className="transition hover:text-[#635BFF]">
             About
           </a>
         </div>
 
-        <a
-          href="#analyzer"
+        {/* FIXED: Navbar now navigates to the analyzer page */}
+        <Link
+          href="/analyzer"
           className="flex items-center gap-2 rounded-full bg-[#101828] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#635BFF]"
         >
           Analyze costs <ArrowUpRight size={16} />
-        </a>
+        </Link>
       </nav>
 
       {/* Hero */}
@@ -60,12 +62,12 @@ export default function Home() {
           </p>
 
           <div className="mt-9 flex flex-col gap-4 sm:flex-row">
-            <a
-              href="#analyzer"
-              className="inline-flex items-center justify-center gap-3 rounded-full bg-[#635BFF] px-7 py-4 font-semibold text-white shadow-lg shadow-indigo-200 transition hover:-translate-y-1 hover:bg-indigo-700"
+            <Link
+              href="/analyzer"
+              className="flex items-center gap-2 rounded-full bg-[#101828] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#635BFF]"
             >
-              Analyze my AI costs <ArrowRight size={18} />
-            </a>
+              Analyze costs <ArrowUpRight size={16} />
+            </Link>
 
             <a
               href="#how-it-works"
@@ -80,10 +82,12 @@ export default function Home() {
               <Check size={16} className="text-emerald-500" />
               Free cost analysis
             </span>
+
             <span className="flex items-center gap-2">
               <Check size={16} className="text-emerald-500" />
               No account required
             </span>
+
             <span className="flex items-center gap-2">
               <Check size={16} className="text-emerald-500" />
               Multiple AI providers
@@ -102,10 +106,13 @@ export default function Home() {
                 <p className="text-sm font-medium text-slate-500">
                   Your potential savings
                 </p>
+
                 <h2 className="mt-2 text-4xl font-bold tracking-tight">
-                  $2,840<span className="text-xl text-slate-400">/mo</span>
+                  $2,840
+                  <span className="text-xl text-slate-400">/mo</span>
                 </h2>
               </div>
+
               <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-600">
                 <ArrowUpRight size={25} />
               </div>
@@ -118,6 +125,7 @@ export default function Home() {
                 </span>
                 <span className="font-semibold">$4,200</span>
               </div>
+
               <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200">
                 <div className="h-full w-full rounded-full bg-slate-400" />
               </div>
@@ -128,6 +136,7 @@ export default function Home() {
                 </span>
                 <span className="font-semibold text-emerald-600">$1,360</span>
               </div>
+
               <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200">
                 <div className="h-full w-[32.4%] rounded-full bg-emerald-500" />
               </div>
@@ -139,13 +148,17 @@ export default function Home() {
                   <div className="h-10 w-10 rounded-xl bg-indigo-50 p-2.5 text-[#635BFF]">
                     <Sparkles size={19} />
                   </div>
+
                   <div>
-                    <p className="text-sm font-semibold">Model optimization</p>
+                    <p className="text-sm font-semibold">
+                      Model optimization
+                    </p>
                     <p className="text-xs text-slate-500">
                       Smarter model selection
                     </p>
                   </div>
                 </div>
+
                 <span className="text-sm font-semibold text-emerald-600">
                   -42%
                 </span>
@@ -156,6 +169,7 @@ export default function Home() {
                   <div className="h-10 w-10 rounded-xl bg-emerald-50 p-2.5 text-emerald-600">
                     <Zap size={19} />
                   </div>
+
                   <div>
                     <p className="text-sm font-semibold">Prompt caching</p>
                     <p className="text-xs text-slate-500">
@@ -163,6 +177,7 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
+
                 <span className="text-sm font-semibold text-emerald-600">
                   -18%
                 </span>
@@ -173,6 +188,7 @@ export default function Home() {
               <span className="text-sm text-slate-500">
                 Estimated annual savings
               </span>
+
               <span className="text-xl font-bold text-emerald-600">
                 $34,080
               </span>
@@ -185,7 +201,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Provider strip */}
       {/* How It Works */}
       <section id="how-it-works" className="bg-[#F8FAFC] py-24">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
@@ -193,10 +208,12 @@ export default function Home() {
             <span className="text-sm font-bold uppercase tracking-[0.2em] text-[#635BFF]">
               Simple process
             </span>
+
             <h2 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">
               Less guessing.
               <span className="block text-[#635BFF]">More saving.</span>
             </h2>
+
             <p className="mt-5 text-lg leading-8 text-slate-500">
               Find out where your AI budget goes and how much you could save.
               Three simple steps. No complicated setup.
@@ -234,10 +251,13 @@ export default function Home() {
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-lg font-bold text-[#635BFF]">
                   {step.icon}
                 </div>
+
                 <p className="mt-8 text-sm font-bold tracking-widest text-slate-400">
                   STEP {step.number}
                 </p>
+
                 <h3 className="mt-3 text-xl font-bold">{step.title}</h3>
+
                 <p className="mt-4 leading-7 text-slate-500">
                   {step.description}
                 </p>
@@ -246,11 +266,14 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Provider strip */}
       <section className="border-y border-slate-200 bg-white py-9">
         <div className="mx-auto max-w-7xl px-6 text-center lg:px-10">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
             One place to optimize your AI spend
           </p>
+
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-12 gap-y-5 text-lg font-bold text-slate-400">
             <span>OpenAI</span>
             <span>Anthropic</span>
@@ -261,7 +284,8 @@ export default function Home() {
           </div>
         </div>
       </section>
-            {/* Features */}
+
+      {/* Features */}
       <section id="features" className="bg-white py-24">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="max-w-2xl">
@@ -271,7 +295,9 @@ export default function Home() {
 
             <h2 className="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
               Every dollar has
-              <span className="block text-[#635BFF]">room to work harder.</span>
+              <span className="block text-[#635BFF]">
+                room to work harder.
+              </span>
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-slate-500">
@@ -335,7 +361,28 @@ export default function Home() {
           </div>
         </div>
       </section>
-            {/* Final CTA */}
+
+      {/* About */}
+      <section id="about" className="bg-[#F8FAFC] px-6 py-20">
+        <div className="mx-auto max-w-4xl text-center">
+          <span className="text-sm font-bold uppercase tracking-[0.2em] text-[#635BFF]">
+            About Toknix
+          </span>
+
+          <h2 className="mt-4 text-4xl font-bold tracking-tight text-slate-900">
+            Better AI economics, without the guesswork.
+          </h2>
+
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">
+            Toknix helps developers and businesses understand their LLM
+            spending, compare suitable models, and identify practical ways to
+            reduce costs without compromising the quality their applications
+            need.
+          </p>
+        </div>
+      </section>
+
+      {/* Final CTA */}
       <section className="bg-[#101828] px-6 py-24">
         <div className="mx-auto max-w-4xl text-center">
           <span className="text-sm font-bold uppercase tracking-[0.2em] text-indigo-300">
@@ -354,12 +401,12 @@ export default function Home() {
             model choices, caching, batching, and routing.
           </p>
 
-          <a
-            href="#"
-            className="mt-10 inline-flex items-center rounded-xl bg-[#635BFF] px-8 py-4 font-semibold text-white transition hover:bg-indigo-500"
+          <Link
+            href="/analyzer"
+            className="inline-flex items-center justify-center gap-3 rounded-full bg-[#635BFF] px-7 py-4 font-semibold text-white shadow-lg shadow-indigo-200 transition hover:-translate-y-1 hover:bg-indigo-700"
           >
-            Analyze my AI costs →
-          </a>
+            Analyze my AI costs <ArrowRight size={18} />
+          </Link>
 
           <p className="mt-5 text-sm text-slate-400">
             Free to use. No account required.
@@ -375,8 +422,9 @@ export default function Home() {
               <span className="text-[#635BFF]">ϟ</span>
               Toknix
             </div>
+
             <p className="mt-2 text-sm text-slate-500">
-              Every Token. Better Spent.
+              Make every token count.
             </p>
           </div>
 
@@ -384,10 +432,19 @@ export default function Home() {
             <a href="#how-it-works" className="transition hover:text-[#635BFF]">
               How it works
             </a>
+
             <a href="#features" className="transition hover:text-[#635BFF]">
               Features
             </a>
-            <a href="mailto:hello@Toknix.app" className="transition hover:text-[#635BFF]">
+
+            <a href="#about" className="transition hover:text-[#635BFF]">
+              About
+            </a>
+
+            <a
+              href="mailto:hello@Toknix.app"
+              className="transition hover:text-[#635BFF]"
+            >
               Contact
             </a>
           </div>
