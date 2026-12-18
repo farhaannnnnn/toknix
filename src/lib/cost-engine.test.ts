@@ -264,6 +264,102 @@ describe("Toknix Cost Engine", () => {
 
   // TASK-SPECIFIC MODEL ELIGIBILITY TESTS
 
+  // LONG-CONTEXT PRICING TESTS
+
+  it("uses standard Claude Haiku pricing at exactly 100,000 input tokens", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Anthropic",
+      model: "claude-haiku-5-5",
+      requests: 1,
+      inputTokens: 100000,
+      outputTokens: 0,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.01, 8);
+  });
+
+  it("uses higher Claude Haiku pricing above 100,000 input tokens", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Anthropic",
+      model: "claude-haiku-5-5",
+      requests: 1,
+      inputTokens: 100001,
+      outputTokens: 0,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.0500005, 8);
+  });
+
+  it("uses higher cached-input pricing for long-context Claude Haiku requests", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Anthropic",
+      model: "claude-haiku-5-5",
+      requests: 1,
+      inputTokens: 100001,
+      outputTokens: 0,
+      caching: 100,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.0500005, 8);
+    expect(result.cachingSavings).toBeGreaterThan(0);
+  });
+
+  it("uses higher batch pricing for long-context Claude Haiku requests", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Anthropic",
+      model: "claude-haiku-5-5",
+      requests: 1,
+      inputTokens: 100001,
+      outputTokens: 0,
+      batch: 100,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.0500005, 8);
+    expect(result.batchSavings).toBeGreaterThan(0);
+  });
+
+  it("preserves Gemini long-context pricing after adding Claude Haiku pricing", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      provider: "Gemini",
+      model: "gemini-3.1-pro-preview",
+      requests: 1,
+      inputTokens: 200001,
+      outputTokens: 0,
+    };
+
+    const result = calculateWorkloadCost(
+      workload,
+      new Date("2026-12-18T00:00:00Z"),
+    );
+
+    expect(result.currentSpend).toBeCloseTo(0.800004, 8);
+  });
+
   it.each([
     ["chat", "Chat"],
     ["summarization", "Summarisation"],
