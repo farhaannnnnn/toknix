@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -11,11 +10,12 @@ import {
   Calculator,
   TrendingDown,
 } from "lucide-react";
-
 import {
   calculateWorkloadCost,
+  getTopModelAlternatives,
   type WorkloadInput,
   type CostBreakdown,
+  type ModelAlternative,
 } from "@/lib/cost-engine";
 
 type Workload = {
@@ -36,38 +36,31 @@ type WorkloadResult = {
   id: number;
   name: string;
   result: CostBreakdown;
+  alternatives: ModelAlternative[];
+};
+
+type Totals = {
+  currentSpend: number;
+  optimizedSpend: number;
+  savings: number;
+  annualSavings: number;
+  modelSavings: number;
+  cachingSavings: number;
+  batchSavings: number;
+  meterlineSavings: number;
 };
 
 const providers: Record<string, string[]> = {
-  OpenAI: [
-    "GPT-6.3 Astra",
-    "GPT-6.2 Sol",
-    "GPT-6.1 Terra",
-    "GPT-6 Luna",
-  ],
-    Anthropic: [
+  OpenAI: ["GPT-6.3 Astra", "GPT-6.2 Sol", "GPT-6.1 Terra", "GPT-6 Luna"],
+  Anthropic: [
     "Claude Opus 5.5",
     "Claude Sonnet 5.5",
     "Claude Haiku 5.5",
   ],
-  
-  Gemini: [
-    "Gemini 3.1 Pro Preview",
-    "Gemini 3.8 Flash",
-  ],
-  Mistral: [
-    "Mistral Large 4",
-    "Mistral Small 4",
-    "Ministral 3 3B",
-  ],
-  DeepSeek: [
-    "DeepSeek V4 Pro",
-    "DeepSeek V4.1 Flash",
-  ],
-  Groq: [
-    "GPT-OSS 120B",
-    "GPT-OSS 20B",
-  ],
+  Gemini: ["Gemini 3.1 Pro Preview", "Gemini 3.8 Flash"],
+  Mistral: ["Mistral Large 4", "Mistral Small 4", "Ministral 3 3B"],
+  DeepSeek: ["DeepSeek V4 Pro", "DeepSeek V4.1 Flash"],
+  Groq: ["GPT-OSS 120B", "GPT-OSS 20B"],
 };
 
 const createWorkload = (id: number): Workload => ({
@@ -86,7 +79,6 @@ const createWorkload = (id: number): Workload => ({
 
 const inputClass =
   "mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition focus:border-[#635BFF] focus:ring-2 focus:ring-[#635BFF]/10";
-
 const labelClass = "text-sm font-medium text-slate-700";
 
 const formatCurrency = (amount: number) =>
@@ -98,15 +90,12 @@ const formatCurrency = (amount: number) =>
   }).format(amount);
 
 export default function AnalyzerPage() {
-  const [workloads, setWorkloads] = useState<Workload[]>([
-    createWorkload(1),
-  ]);
-
+  const [workloads, setWorkloads] = useState<Workload[]>([createWorkload(1)]);
   const [loaded, setLoaded] = useState(false);
   const [results, setResults] = useState<WorkloadResult[] | null>(null);
   const [calculationError, setCalculationError] = useState("");
 
-  // Restore saved workloads
+  // Restore saved workloads after the component mounts.
   useEffect(() => {
     const saved = localStorage.getItem("toknix-workloads");
 
@@ -114,7 +103,6 @@ export default function AnalyzerPage() {
       if (saved) {
         try {
           const parsed: unknown = JSON.parse(saved);
-
           if (Array.isArray(parsed) && parsed.length > 0) {
             setWorkloads(parsed as Workload[]);
           }
@@ -122,24 +110,20 @@ export default function AnalyzerPage() {
           console.error("Could not restore saved workloads.");
         }
       }
-
       setLoaded(true);
     });
 
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Persist workloads whenever they change
+  // Persist workloads whenever they change.
   useEffect(() => {
     if (loaded) {
-      localStorage.setItem(
-        "toknix-workloads",
-        JSON.stringify(workloads)
-      );
+      localStorage.setItem("toknix-workloads", JSON.stringify(workloads));
     }
   }, [workloads, loaded]);
 
-  // Update a workload field
+  // Update a workload field.
   const updateWorkload = (
     id: number,
     field: keyof Workload,
@@ -155,9 +139,7 @@ export default function AnalyzerPage() {
               ...workload,
               [field]: value,
               ...(field === "provider"
-                ? {
-                    model: providers[value as string][0],
-                  }
+                ? { model: providers[String(value)]?.[0] ?? "" }
                 : {}),
             }
           : workload
@@ -165,7 +147,7 @@ export default function AnalyzerPage() {
     );
   };
 
-  // Add workload
+  // Add a new workload.
   const addWorkload = () => {
     const nextId =
       Math.max(...workloads.map((workload) => workload.id), 0) + 1;
@@ -175,7 +157,7 @@ export default function AnalyzerPage() {
     setWorkloads((current) => [...current, createWorkload(nextId)]);
   };
 
-  // Remove workload
+  // Remove a workload. Keep at least one workload in the form.
   const removeWorkload = (id: number) => {
     if (workloads.length === 1) return;
 
@@ -186,7 +168,7 @@ export default function AnalyzerPage() {
     );
   };
 
-  // Calculate costs
+  // Calculate costs and the three cheapest eligible alternatives per workload.
   const calculateCosts = () => {
     setCalculationError("");
 
@@ -212,6 +194,7 @@ export default function AnalyzerPage() {
             id: workload.id,
             name: workload.name,
             result: calculateWorkloadCost(input),
+            alternatives: getTopModelAlternatives(input),
           };
         }
       );
@@ -225,33 +208,26 @@ export default function AnalyzerPage() {
       });
     } catch (error) {
       console.error("Cost calculation failed:", error);
-
       setCalculationError(
         error instanceof Error
           ? error.message
           : "Something went wrong while calculating costs."
       );
-
       setResults(null);
     }
   };
 
-  // Aggregate results
-  const totals = results
-    ? results.reduce(
+  // Aggregate the individual workload results.
+  const totals: Totals | null = results
+    ? results.reduce<Totals>(
         (total, item) => ({
           currentSpend: total.currentSpend + item.result.currentSpend,
-          optimizedSpend:
-            total.optimizedSpend + item.result.optimizedSpend,
+          optimizedSpend: total.optimizedSpend + item.result.optimizedSpend,
           savings: total.savings + item.result.savings,
-          annualSavings:
-            total.annualSavings + item.result.annualSavings,
-          modelSavings:
-            total.modelSavings + item.result.modelSavings,
-          cachingSavings:
-            total.cachingSavings + item.result.cachingSavings,
-          batchSavings:
-            total.batchSavings + item.result.batchSavings,
+          annualSavings: total.annualSavings + item.result.annualSavings,
+          modelSavings: total.modelSavings + item.result.modelSavings,
+          cachingSavings: total.cachingSavings + item.result.cachingSavings,
+          batchSavings: total.batchSavings + item.result.batchSavings,
           meterlineSavings:
             total.meterlineSavings + item.result.meterlineSavings,
         }),
@@ -287,24 +263,20 @@ export default function AnalyzerPage() {
           Back to home
         </Link>
 
-        {/* Heading */}
         <div className="mb-10">
           <div className="mb-4 flex items-center gap-2 text-sm font-semibold tracking-wider text-[#635BFF]">
             <Zap size={18} />
             TOKNIX ANALYZER
           </div>
-
           <h1 className="text-3xl font-bold tracking-tight text-[#101828] sm:text-4xl">
             Let&apos;s understand your AI spending.
           </h1>
-
           <p className="mt-3 max-w-2xl text-slate-500">
             Tell us about the models powering your product. We&apos;ll identify
             opportunities to reduce your AI infrastructure costs.
           </p>
         </div>
 
-        {/* Workload heading */}
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-xl font-semibold text-[#101828]">
@@ -314,7 +286,6 @@ export default function AnalyzerPage() {
               Add each type of AI workload you currently run.
             </p>
           </div>
-
           <button
             type="button"
             onClick={addWorkload}
@@ -325,7 +296,6 @@ export default function AnalyzerPage() {
           </button>
         </div>
 
-        {/* Workload cards */}
         <div className="space-y-6">
           {workloads.map((workload, index) => (
             <section
@@ -341,7 +311,6 @@ export default function AnalyzerPage() {
                     {workload.name}
                   </h3>
                 </div>
-
                 <button
                   type="button"
                   onClick={() => removeWorkload(workload.id)}
@@ -355,24 +324,29 @@ export default function AnalyzerPage() {
 
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className={labelClass}>Workload name</label>
+                  <label className={labelClass} htmlFor={`name-${workload.id}`}>
+                    Workload name
+                  </label>
                   <input
+                    id={`name-${workload.id}`}
                     className={inputClass}
                     value={workload.name}
                     onChange={(event) =>
-                      updateWorkload(
-                        workload.id,
-                        "name",
-                        event.target.value
-                      )
+                      updateWorkload(workload.id, "name", event.target.value)
                     }
                     placeholder="e.g. Customer support chatbot"
                   />
                 </div>
 
                 <div>
-                  <label className={labelClass}>AI provider</label>
+                  <label
+                    className={labelClass}
+                    htmlFor={`provider-${workload.id}`}
+                  >
+                    AI provider
+                  </label>
                   <select
+                    id={`provider-${workload.id}`}
                     className={inputClass}
                     value={workload.provider}
                     onChange={(event) =>
@@ -392,19 +366,18 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>Current model</label>
+                  <label className={labelClass} htmlFor={`model-${workload.id}`}>
+                    Current model
+                  </label>
                   <select
+                    id={`model-${workload.id}`}
                     className={inputClass}
                     value={workload.model}
                     onChange={(event) =>
-                      updateWorkload(
-                        workload.id,
-                        "model",
-                        event.target.value
-                      )
+                      updateWorkload(workload.id, "model", event.target.value)
                     }
                   >
-                    {providers[workload.provider].map((model) => (
+                    {(providers[workload.provider] ?? []).map((model) => (
                       <option key={model} value={model}>
                         {model}
                       </option>
@@ -413,8 +386,14 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>Monthly requests</label>
+                  <label
+                    className={labelClass}
+                    htmlFor={`requests-${workload.id}`}
+                  >
+                    Monthly requests
+                  </label>
                   <input
+                    id={`requests-${workload.id}`}
                     type="number"
                     min="0"
                     className={inputClass}
@@ -430,10 +409,14 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>
+                  <label
+                    className={labelClass}
+                    htmlFor={`input-${workload.id}`}
+                  >
                     Average input tokens per request
                   </label>
                   <input
+                    id={`input-${workload.id}`}
                     type="number"
                     min="0"
                     className={inputClass}
@@ -449,10 +432,14 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>
+                  <label
+                    className={labelClass}
+                    htmlFor={`output-${workload.id}`}
+                  >
                     Average output tokens per request
                   </label>
                   <input
+                    id={`output-${workload.id}`}
                     type="number"
                     min="0"
                     className={inputClass}
@@ -468,16 +455,15 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>Task type</label>
+                  <label className={labelClass} htmlFor={`task-${workload.id}`}>
+                    Task type
+                  </label>
                   <select
+                    id={`task-${workload.id}`}
                     className={inputClass}
                     value={workload.task}
                     onChange={(event) =>
-                      updateWorkload(
-                        workload.id,
-                        "task",
-                        event.target.value
-                      )
+                      updateWorkload(workload.id, "task", event.target.value)
                     }
                   >
                     <option value="chat">Chat / Conversation</option>
@@ -492,18 +478,18 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>
+                  <label
+                    className={labelClass}
+                    htmlFor={`quality-${workload.id}`}
+                  >
                     Quality requirement
                   </label>
                   <select
+                    id={`quality-${workload.id}`}
                     className={inputClass}
                     value={workload.quality}
                     onChange={(event) =>
-                      updateWorkload(
-                        workload.id,
-                        "quality",
-                        event.target.value
-                      )
+                      updateWorkload(workload.id, "quality", event.target.value)
                     }
                   >
                     <option value="frontier">Frontier quality</option>
@@ -513,10 +499,14 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>
+                  <label
+                    className={labelClass}
+                    htmlFor={`caching-${workload.id}`}
+                  >
                     Repeated prompt prefix: {workload.caching}%
                   </label>
                   <input
+                    id={`caching-${workload.id}`}
                     type="range"
                     min="0"
                     max="100"
@@ -537,10 +527,14 @@ export default function AnalyzerPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>
+                  <label
+                    className={labelClass}
+                    htmlFor={`batch-${workload.id}`}
+                  >
                     Requests that can wait 24 hours: {workload.batch}%
                   </label>
                   <input
+                    id={`batch-${workload.id}`}
                     type="range"
                     min="0"
                     max="100"
@@ -564,7 +558,6 @@ export default function AnalyzerPage() {
           ))}
         </div>
 
-        {/* Autosave notice */}
         <div className="mt-8 rounded-xl border border-indigo-100 bg-indigo-50 p-5">
           <p className="text-sm font-medium text-indigo-900">
             Your workloads are automatically saved in this browser.
@@ -574,7 +567,6 @@ export default function AnalyzerPage() {
           </p>
         </div>
 
-        {/* Calculate button */}
         <div className="mt-8">
           <button
             type="button"
@@ -592,7 +584,6 @@ export default function AnalyzerPage() {
           )}
         </div>
 
-        {/* Results */}
         {results && totals && (
           <section id="results" className="mt-14 scroll-mt-8">
             <div className="mb-8">
@@ -600,11 +591,9 @@ export default function AnalyzerPage() {
                 <TrendingDown size={18} />
                 YOUR COST ANALYSIS
               </div>
-
               <h2 className="text-3xl font-bold tracking-tight text-[#101828]">
                 Your potential savings.
               </h2>
-
               <p className="mt-2 text-slate-500">
                 Here&apos;s what your workloads could cost after the
                 recommended optimisations.
@@ -613,14 +602,11 @@ export default function AnalyzerPage() {
 
             <div className="grid gap-5 sm:grid-cols-3">
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <p className="text-sm text-slate-500">
-                  Current monthly spend
-                </p>
+                <p className="text-sm text-slate-500">Current monthly spend</p>
                 <p className="mt-3 text-3xl font-bold text-[#101828]">
                   {formatCurrency(totals.currentSpend)}
                 </p>
               </div>
-
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
                 <p className="text-sm text-slate-500">
                   Optimised monthly spend
@@ -629,7 +615,6 @@ export default function AnalyzerPage() {
                   {formatCurrency(totals.optimizedSpend)}
                 </p>
               </div>
-
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
                 <p className="text-sm font-medium text-emerald-700">
                   Monthly savings
@@ -643,29 +628,21 @@ export default function AnalyzerPage() {
               </div>
             </div>
 
-            {/* Savings breakdown */}
             <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
               <h3 className="text-lg font-semibold text-[#101828]">
                 Where your savings come from
               </h3>
               <p className="mt-1 text-sm text-slate-500">
-                Estimated contribution from each optimisation.
+                Estimated contribution from each optimisation. Components may
+                interact, so these figures are explanatory rather than
+                independent additive discounts.
               </p>
 
               <div className="mt-7 space-y-5">
                 {[
-                  {
-                    label: "Model optimisation",
-                    value: totals.modelSavings,
-                  },
-                  {
-                    label: "Prompt caching",
-                    value: totals.cachingSavings,
-                  },
-                  {
-                    label: "Batch processing",
-                    value: totals.batchSavings,
-                  },
+                  { label: "Model optimisation", value: totals.modelSavings },
+                  { label: "Prompt caching", value: totals.cachingSavings },
+                  { label: "Batch processing", value: totals.batchSavings },
                   {
                     label: "Meterline capacity discount",
                     value: totals.meterlineSavings,
@@ -673,14 +650,11 @@ export default function AnalyzerPage() {
                 ].map((item) => (
                   <div key={item.label}>
                     <div className="mb-2 flex justify-between gap-4 text-sm">
-                      <span className="text-slate-600">
-                        {item.label}
-                      </span>
+                      <span className="text-slate-600">{item.label}</span>
                       <span className="font-semibold text-slate-900">
                         {formatCurrency(item.value)}
                       </span>
                     </div>
-
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-full rounded-full bg-[#635BFF] transition-all"
@@ -701,7 +675,6 @@ export default function AnalyzerPage() {
               </div>
             </div>
 
-            {/* Individual workload results */}
             <div className="mt-8">
               <h3 className="mb-5 text-xl font-semibold text-[#101828]">
                 Workload breakdown
@@ -724,7 +697,6 @@ export default function AnalyzerPage() {
                           {item.result.recommendedModel}
                         </p>
                       </div>
-
                       <div className="sm:text-right">
                         <p className="text-xs text-slate-500">
                           Estimated monthly savings
@@ -744,7 +716,6 @@ export default function AnalyzerPage() {
                           {formatCurrency(item.result.currentSpend)}
                         </p>
                       </div>
-
                       <div>
                         <p className="text-xs text-slate-500">
                           Optimised monthly cost
@@ -760,6 +731,75 @@ export default function AnalyzerPage() {
                         {item.result.explanation}
                       </p>
                     </div>
+
+                    {item.alternatives.length > 0 && (
+                      <div className="mt-6 border-t border-slate-100 pt-6">
+                        <h5 className="text-base font-semibold text-slate-900">
+                          Cheaper model alternatives
+                        </h5>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Other models that fit your selected quality
+                          requirement, ranked by estimated monthly cost.
+                        </p>
+
+                        <div className="mt-4 space-y-3">
+                          {item.alternatives.map((alternative) => (
+                            <div
+                              key={alternative.id}
+                              className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center"
+                            >
+                              <div>
+                                <p className="font-semibold text-slate-900">
+                                  {alternative.name}
+                                </p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                  {alternative.provider} . {alternative.tier}{" "}
+                                  tier
+                                </p>
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                  {alternative.supportsCaching && (
+                                    <span className="rounded-full bg-indigo-50 px-2 py-1 text-xs text-indigo-700">
+                                      Caching supported
+                                    </span>
+                                  )}
+                                  {alternative.supportsBatch && (
+                                    <span className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">
+                                      Batch supported
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="sm:text-right">
+                                <p className="text-lg font-bold text-slate-900">
+                                  {formatCurrency(alternative.monthlyCost)}
+                                  <span className="text-xs font-normal text-slate-500">
+                                    /month
+                                  </span>
+                                </p>
+                                <p className="mt-1 text-sm font-medium text-emerald-600">
+                                  Save{" "}
+                                  {formatCurrency(alternative.monthlySavings)}{" "}
+                                  ({alternative.savingsPercentage.toFixed(1)}%)
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {item.alternatives.length === 0 &&
+                      item.result.recommendationType === "none" && (
+                        <div className="mt-5 rounded-xl border border-amber-100 bg-amber-50 p-4">
+                          <p className="text-sm font-medium text-amber-900">
+                            No suitable cheaper alternatives identified.
+                          </p>
+                          <p className="mt-1 text-xs text-amber-700">
+                            We&apos;re prioritising your selected quality
+                            requirement over potential cost reductions.
+                          </p>
+                        </div>
+                      )}
                   </div>
                 ))}
               </div>
