@@ -154,6 +154,8 @@ describe("Toknix Cost Engine", () => {
     );
   });
 
+  // GEMINI LONG-CONTEXT PRICING TESTS
+
   it("uses standard Gemini 3.1 Pro pricing at exactly 200,000 input tokens", () => {
     const workload: WorkloadInput = {
       ...sampleWorkload,
@@ -190,6 +192,8 @@ describe("Toknix Cost Engine", () => {
     expect(result.currentSpend).toBeCloseTo(0.800004, 8);
   });
 
+  // GEMINI FUTURE PRICING TESTS
+
   it("uses Gemini 3.8 Flash promotional pricing before January 1, 2027", () => {
     const workload: WorkloadInput = {
       ...sampleWorkload,
@@ -225,6 +229,8 @@ describe("Toknix Cost Engine", () => {
 
     expect(result.currentSpend).toBeCloseTo(9, 8);
   });
+
+  // MODEL ALTERNATIVE TESTS
 
   it("returns no alternatives for frontier-quality workloads", () => {
     const alternatives = getTopModelAlternatives({
@@ -265,6 +271,66 @@ describe("Toknix Cost Engine", () => {
   // TASK-SPECIFIC MODEL ELIGIBILITY TESTS
 
   // LONG-CONTEXT PRICING TESTS
+
+  // OPENAI GPT-6.3 ASTRA LONG-CONTEXT TESTS
+
+  it("uses standard GPT-6.3 Astra pricing at exactly 272,000 input tokens", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      requests: 1,
+      inputTokens: 272_000,
+      outputTokens: 1_000,
+    };
+
+    const result = calculateWorkloadCost(workload);
+
+    expect(result.currentSpend).toBeCloseTo(2.216, 8);
+  });
+
+  it("uses higher GPT-6.3 Astra pricing above 272,000 input tokens", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      requests: 1,
+      inputTokens: 272_001,
+      outputTokens: 1_000,
+    };
+
+    const result = calculateWorkloadCost(workload);
+
+    expect(result.currentSpend).toBeCloseTo(4.412016, 8);
+  });
+
+  it("uses higher cached-input pricing for long-context GPT-6.3 Astra requests", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      requests: 1,
+      inputTokens: 272_001,
+      outputTokens: 1_000,
+      caching: 100,
+    };
+
+    const result = calculateWorkloadCost(workload);
+
+    expect(result.currentSpend).toBeCloseTo(4.412016, 8);
+    expect(result.cachingSavings).toBeGreaterThan(0);
+  });
+
+  it("uses higher batch pricing for long-context GPT-6.3 Astra requests", () => {
+    const workload: WorkloadInput = {
+      ...sampleWorkload,
+      requests: 1,
+      inputTokens: 272_001,
+      outputTokens: 1_000,
+      batch: 100,
+    };
+
+    const result = calculateWorkloadCost(workload);
+
+    expect(result.currentSpend).toBeCloseTo(4.412016, 8);
+    expect(result.batchSavings).toBeGreaterThan(0);
+  });
+
+  // CLAUDE HAIKU LONG-CONTEXT TESTS
 
   it("uses standard Claude Haiku pricing at exactly 100,000 input tokens", () => {
     const workload: WorkloadInput = {
@@ -359,6 +425,8 @@ describe("Toknix Cost Engine", () => {
 
     expect(result.currentSpend).toBeCloseTo(0.800004, 8);
   });
+
+  // TASK-SPECIFIC MODEL ELIGIBILITY TESTS
 
   it.each([
     ["chat", "Chat"],
