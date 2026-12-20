@@ -2,58 +2,21 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
+import { validateParsedWorkloads } from "@/lib/workload-parser-schema";
 import { rateLimit } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
-
-
 const MAX_REQUEST_SIZE = 5 * 1024;
 const MAX_DESCRIPTION_LENGTH = 4000;
-const MAX_WORKLOADS = 8;
-
-const providerSchema = z.enum([
-  "OpenAI",
-  "Anthropic",
-  "Gemini",
-  "Mistral",
-  "DeepSeek",
-  "Groq",
-]);
-
-const taskSchema = z.enum([
-  "chat",
-  "classification",
-  "summarization",
-  "code",
-  "rag",
-  "agentic",
-]);
-
-const qualitySchema = z.enum([
-  "frontier",
-  "good",
-  "cheapest",
-]);
-
-const parsedWorkloadSchema = z.object({
-  name: z.string().min(1).max(100),
-  provider: providerSchema,
-  model: z.string().min(1).max(100),
-  requests: z.number().int().min(1).max(1_000_000_000),
-  inputTokens: z.number().int().min(1).max(10_000_000),
-  outputTokens: z.number().int().min(1).max(10_000_000),
-  task: taskSchema,
-  quality: qualitySchema,
-  caching: z.number().min(0).max(100),
-  batch: z.number().min(0).max(100),
-  inferredFields: z.array(z.string()),
-  assumptions: z.array(z.string()),
-});
-
-const parsedResponseSchema = z.object({
-  workloads: z.array(parsedWorkloadSchema).min(1).max(MAX_WORKLOADS),
-});
 const AI_REQUEST_RESERVATION_USD = 0.02;
+
+const requestSchema = z.object({
+  description: z
+    .string()
+    .trim()
+    .min(10)
+    .max(MAX_DESCRIPTION_LENGTH),
+});
 
 const client = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({
@@ -165,16 +128,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const requestSchema = z.object({
-      description: z.string().trim().min(10).max(MAX_DESCRIPTION_LENGTH),
-    });
-
     const validatedRequest = requestSchema.safeParse(body);
 
     if (!validatedRequest.success) {
       return NextResponse.json(
         {
-          error: "Please enter a description between 10 and 4000 characters.",
+          error:
+            "Please enter a description between 10 and 4000 characters.",
         },
         { status: 400 }
       );
@@ -184,42 +144,45 @@ export async function POST(request: Request) {
     if (!client) {
       return NextResponse.json(
         {
-          error: "AI intake is not configured. Please use manual entry.",
+          error:
+            "AI intake is not configured. Please use manual entry.",
           fallback: true,
         },
         { status: 503 }
       );
     }
+
     // 5. Reserve daily AI budget before calling Gemini.
-const { data: budgetAvailable, error: budgetError } =
-  await supabaseAdmin.rpc("reserve_ai_budget", {
-    reservation: AI_REQUEST_RESERVATION_USD,
-  });
+    const { data: budgetAvailable, error: budgetError } =
+      await supabaseAdmin.rpc("reserve_ai_budget", {
+        reservation: AI_REQUEST_RESERVATION_USD,
+      });
 
-if (budgetError) {
-  console.error("AI budget check failed:", budgetError);
+    if (budgetError) {
+      console.error("AI budget check failed:", budgetError);
 
-  return NextResponse.json(
-    {
-      error: "AI service temporarily unavailable. Please use manual entry.",
-      fallback: true,
-    },
-    { status: 503 }
-  );
-}
+      return NextResponse.json(
+        {
+          error:
+            "AI service temporarily unavailable. Please use manual entry.",
+          fallback: true,
+        },
+        { status: 503 }
+      );
+    }
 
-if (!budgetAvailable) {
-  return NextResponse.json(
-    {
-      error: "Daily AI usage limit reached. Please use manual workload entry and try again tomorrow.",
-      fallback: true,
-    },
-    { status: 429 }
-  );
-}
+    if (!budgetAvailable) {
+      return NextResponse.json(
+        {
+          error:
+            "Daily AI usage limit reached. Please use manual workload entry and try again tomorrow.",
+          fallback: true,
+        },
+        { status: 429 }
+      );
+    }
 
-    // 5. Ask OpenAI for structured workload data.
-        // 5. Ask Gemini to extract structured workload data.
+    // 6. Ask Gemini to extract structured workload data.
     const response = await client.models.generateContent({
       model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
       contents: [
@@ -242,13 +205,14 @@ ${validatedRequest.data.description}`,
       },
     });
 
-    // 6. Extract and parse Gemini's JSON response.
+    // 7. Extract Gemini's JSON response.
     const responseText = response.text;
 
     if (!responseText) {
       return NextResponse.json(
         {
-          error: "The AI could not structure this description. Try manual entry.",
+          error:
+            "The AI could not structure this description. Try manual entry.",
           fallback: true,
         },
         { status: 422 }
@@ -262,27 +226,22 @@ ${validatedRequest.data.description}`,
     } catch {
       return NextResponse.json(
         {
-          error: "The AI returned an invalid response. Please use manual entry.",
+          error:
+            "The AI returned an invalid response. Please use manual entry.",
           fallback: true,
         },
         { status: 422 }
       );
     }
 
-    // 7. Validate the generated data against our Zod schema.
-        // 7. Normalize Gemini output before validation.
-    // Gemini may return either an array or an object containing workloads.
-    const normalizedOutput = Array.isArray(parsedOutput)
-      ? { workloads: parsedOutput }
-      : parsedOutput;
-
-    // 8. Validate the generated data against our Zod schema.
-    const validatedOutput = parsedResponseSchema.safeParse(
-      normalizedOutput
-    );
+    // 8. Normalize and validate Gemini's generated data.
+    const validatedOutput = validateParsedWorkloads(parsedOutput);
 
     if (!validatedOutput.success) {
-      console.error("Invalid Gemini output:", validatedOutput.error);
+      console.error(
+        "Invalid Gemini output:",
+        validatedOutput.error
+      );
 
       return NextResponse.json(
         {
@@ -292,8 +251,8 @@ ${validatedRequest.data.description}`,
         { status: 422 }
       );
     }
-  
 
+    // 9. Return validated workloads.
     return NextResponse.json({
       success: true,
       workloads: validatedOutput.data.workloads,
@@ -303,7 +262,8 @@ ${validatedRequest.data.description}`,
 
     const isTimeout =
       error instanceof Error &&
-      (error.name === "AbortError" || error.name === "TimeoutError");
+      (error.name === "AbortError" ||
+        error.name === "TimeoutError");
 
     return NextResponse.json(
       {

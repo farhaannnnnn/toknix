@@ -7,6 +7,8 @@
 - Runtime: Node.js
 - Test command: `npm run test`
 - Type checking: `npx tsc --noEmit`
+- Linting: `npm run lint`
+- Production build: `npm run build`
 
 ## 2. Automated Cost Engine Tests
 
@@ -15,6 +17,7 @@
 **Latest result: 32 tests passed, 0 failed.**
 
 ### Core cost calculations
+
 1. Calculates current model spending correctly.
 2. Does not recommend cheaper models for frontier-only workloads.
 3. Selects recommendations based on actual workload token volumes.
@@ -23,12 +26,14 @@
 6. Throws an error for an unknown model.
 
 ### Prompt caching and batch processing
+
 7. Calculates prompt caching savings.
 8. Calculates batch processing savings.
 9. Does not apply caching savings to batch requests.
 10. Applies Meterline discounts only when selected.
 
 ### Pricing and long-context calculations
+
 11. Uses standard Gemini 3.1 Pro pricing at exactly 200,000 input tokens.
 12. Uses higher Gemini 3.1 Pro pricing above 200,000 input tokens.
 13. Uses Gemini 3.8 Flash promotional pricing before January 1, 2027.
@@ -44,6 +49,7 @@
 23. Preserves Gemini long-context pricing after adding Claude Haiku pricing.
 
 ### Model recommendation eligibility
+
 24. Returns no alternatives for frontier-quality workloads.
 25. Returns no more than three cheaper alternatives.
 26. Sorts alternatives from lowest monthly cost to highest.
@@ -54,7 +60,19 @@
 31. Does not recommend small models for agentic workloads.
 32. Allows small models for classification workloads.
 
-## 3. Manual API and Integration Verification
+## 3. Automated AI Workload Validation Tests
+
+**Test file:** `src/lib/workload-parser-schema.test.ts`
+
+**Latest result: 2 tests passed, 0 failed.**
+
+33. Accepts valid AI-generated workload data returned as an array and normalizes it into the expected `{ workloads: [...] }` structure.
+
+34. Rejects invalid AI-generated workload data containing an unsupported provider and an incorrectly typed request count.
+
+These tests validate the Zod schema and output normalization independently of the Gemini API. They do not consume API credits.
+
+## 4. Manual API and Integration Verification
 
 The following behaviours have been manually exercised during development:
 
@@ -72,32 +90,6 @@ The following behaviours have been manually exercised during development:
 | Daily AI budget | Supabase reservation function implemented |
 | Request rate limiting | Rate-limit responses verified during development |
 
-## 4. TypeScript Verification
+## 5. TypeScript, Lint and Production Build Verification
 
-Command:
-
-`npx tsc --noEmit`
-
-Latest result: Passed with no TypeScript errors.
-
-## 5. Test Execution
-
-Command:
-
-`npm run test`
-
-Latest recorded result:
-
-- Test files: 1 passed
-- Tests: 32 passed
-- Failed tests: 0
-
-## 6. Known Testing Limitations
-
-- Provider pricing is not automatically synchronized with provider billing systems.
-- Cost calculations are estimates based on configured prices and assumptions.
-- AI-generated workload values require user review.
-- Cache-hit rates are estimates, not guaranteed outcomes.
-- API rate limiting currently uses application-level controls.
-- The daily AI budget uses fixed per-request reservations rather than actual billed-token reconciliation.
-- Production load testing and multi-user concurrency testing remain future work.
+| Command | Latest result
