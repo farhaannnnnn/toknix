@@ -1,89 +1,118 @@
-# Model Quality and Eligibility Policy
+# Toknix Model Quality Tiers
 
 ## 1. Purpose
 
-Toknix recommends lower-cost models only when they satisfy the workload's configured task and quality requirements.
+Toknix uses task-specific quality requirements to identify cheaper LLM alternatives without blindly recommending the lowest-priced model.
 
-A lower price or smaller model tier does not establish equivalent output quality. Recommendations are estimates based on published evidence and conservative product rules, not guarantees.
+A model that works well for classification may not be suitable for complex reasoning or agentic workflows. Recommendations therefore consider workload type, quality requirements, model capabilities, and pricing.
 
-## 2. Quality preferences
+The tiers below represent product-selection guidelines, not guaranteed benchmark rankings.
 
-| User preference | Recommendation policy |
+## 2. Quality Tiers
+
+| Tier | Description | Suitable Workloads |
+|---|---|---|
+| Frontier | Prioritizes advanced reasoning, reliability, and complex task performance. | Complex chat, advanced coding, agentic workflows |
+| Good Enough | Balances output quality, latency, and cost. | Summarization, RAG, standard chat, extraction |
+| Cheapest That Works | Prioritizes low cost for tasks with predictable outputs and lower complexity. | Classification, simple extraction, basic summarization |
+
+A lower-cost model is recommended only when it satisfies the workload's minimum quality requirement.
+
+## 3. Task-Specific Model Selection
+
+### Chat and Conversational Workloads
+
+Conversational workloads vary in complexity.
+
+- Frontier: Use higher-capability models when responses require complex reasoning or nuanced instructions.
+- Good Enough: Use capable mid-tier models for standard customer support and general conversations.
+- Cheapest That Works: Use smaller models for simple FAQ responses and predictable interactions.
+
+### Classification and Information Extraction
+
+These workloads generally have structured outputs and clearly defined objectives.
+
+- Frontier: Use advanced models for ambiguous or complex extraction.
+- Good Enough: Use mid-tier models for normal document classification and structured extraction.
+- Cheapest That Works: Prefer smaller models when schemas, categories, and expected outputs are straightforward.
+
+### Summarization
+
+Summarization quality depends on document length, complexity, and required detail.
+
+- Frontier: Suitable for complex documents requiring nuanced interpretation.
+- Good Enough: Suitable for routine meeting notes, support conversations, and document summaries.
+- Cheapest That Works: Suitable for short, repetitive, and well-structured content.
+
+### Code Generation
+
+Code generation requires attention to correctness, reasoning, and the complexity of the requested implementation.
+
+- Frontier: Suitable for complex code generation, debugging, and architectural reasoning.
+- Good Enough: Suitable for routine development tasks and smaller code changes.
+- Cheapest That Works: Suitable for simple boilerplate and repetitive code generation when verified by tests.
+
+### Retrieval-Augmented Generation (RAG)
+
+RAG workloads combine retrieved information with answer generation.
+
+- Frontier: Suitable for complex questions requiring multi-document reasoning.
+- Good Enough: Suitable for standard question answering grounded in retrieved context.
+- Cheapest That Works: Suitable for simple factual retrieval with constrained answers.
+
+### Agentic and Multi-Step Workflows
+
+Agentic workflows involve multiple reasoning steps and sometimes tool usage.
+
+- Frontier: Suitable for complex planning, tool selection, and multi-step execution.
+- Good Enough: Suitable for bounded workflows with predictable steps.
+- Cheapest That Works: Suitable only for simple, constrained workflows where failures are inexpensive and recoverable.
+
+## 4. Supported Provider Catalog
+
+Toknix currently includes models from six provider groups.
+
+| Provider | Models in the Catalog |
 |---|---|
-| Frontier | Keep the current model. Do not automatically downgrade. |
-| Good enough | Consider frontier and mid-tier models. Small models require task-specific evidence. |
-| Cheapest that works | Consider the lowest-cost models that pass the task-specific eligibility rules. |
+| OpenAI | GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna |
+| Anthropic | Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 |
+| Google Gemini | Gemini 3.1 Pro Preview, Gemini 3.8 Flash |
+| Mistral | Mistral Large 4, Mistral Small 4, Ministral 3 3B |
+| DeepSeek | DeepSeek V4 Pro, DeepSeek V4.1 Flash |
+| Groq | GPT-OSS 120B, GPT-OSS 20B |
 
-## 3. Task-specific eligibility
+Model availability and pricing should be checked against the official provider documentation before production use.
 
-| Task | Frontier | Mid | Small | Reasoning |
-|---|---|---|---|---|
-| Chat / Conversation | Eligible | Eligible | Conditional | Small models may work for simple, repetitive conversations but need validation. |
-| Classification / Extraction | Eligible | Eligible | Eligible with validation | Structured, bounded tasks can often be evaluated using accuracy and schema compliance. |
-| Summarisation | Eligible | Eligible | Conditional | Performance depends on document length, factual consistency and information retention. |
-| Code Generation | Eligible | Conditional | Not automatically eligible | Code must be evaluated through execution and tests, not general language benchmarks alone. |
-| RAG / Q&A | Eligible | Conditional | Not automatically eligible | Grounded answer accuracy, retrieval context and citation correctness matter. |
-| Agentic / Multi-step | Eligible | Conditional | Not automatically eligible | Tool selection, tool-call accuracy and multi-step completion must be evaluated. |
+## 5. Recommendation Methodology
 
-Conditional means the model should not be recommended solely because of its tier. Relevant benchmark evidence or workload-specific evaluation is required.
+Toknix follows these principles when generating recommendations:
 
-## 4. Evidence required by task
+1. Identify the workload task type.
+2. Read the user's minimum quality requirement.
+3. Filter out models that are not eligible for that task and quality tier.
+4. Compare eligible models using the pricing catalog.
+5. Estimate the cost difference using the workload's input and output token volumes.
+6. Consider supported optimization techniques such as prompt caching and batch processing.
+7. Present eligible alternatives with estimated savings and an explanation.
 
-| Task | Relevant evaluation evidence |
-|---|---|
-| Chat | Human preference evaluations, instruction following and task-specific quality tests |
-| Classification / Extraction | Accuracy, precision, recall, F1 and structured-output validity |
-| Summarisation | Factual consistency, coverage, relevance and human evaluation |
-| Code Generation | SWE-bench, LiveCodeBench, execution success and repository-specific tests |
-| RAG / Q&A | Answer correctness, faithfulness, context relevance and citation accuracy |
-| Agentic / Multi-step | Tool-call accuracy, task completion rate and multi-step reliability |
+The cost engine is deterministic. It does not ask an LLM to decide which recommendation is cheapest.
 
-A benchmark score is meaningful only when its dataset, evaluation method, model version and testing setup are understood.
+## 6. Evidence and Limitations
 
-## 5. Recommendation safeguards
+Model selection is informed by publicly available provider documentation, model capabilities, and benchmark resources.
 
-1. Never treat model size or provider tier as proof of equivalent quality.
-2. Do not recommend a downgrade for frontier-quality workloads.
-3. Do not automatically recommend small models for code, RAG or agentic workloads.
-4. Consider context length, structured output and tool-calling requirements.
-5. Compare models using the same workload assumptions.
-6. Show estimated savings separately from quality claims.
-7. Encourage users to validate recommendations against representative production examples.
-8. If sufficient evidence is unavailable, retain the current model rather than making an unsupported recommendation.
+Relevant resources include:
 
-## 6. Benchmark limitations
+- OpenAI: https://developers.openai.com/api/docs/guides/model-selection
+- Anthropic: https://docs.anthropic.com/
+- Google Gemini: https://ai.google.dev/gemini-api/docs
+- Mistral: https://docs.mistral.ai/
+- DeepSeek: https://api-docs.deepseek.com/
+- Groq: https://console.groq.com/docs/models
+- Artificial Analysis: https://artificialanalysis.ai/
 
-Public benchmarks are useful indicators, not guarantees of production performance.
+Benchmarks are useful indicators but do not guarantee performance on a particular customer's workload.
 
-Results can vary because of:
-- Prompt design
-- Model version
-- Evaluation harness
-- Sampling settings
-- Context length
-- Tool availability
-- Dataset contamination
-- Workload complexity
+Actual quality depends on prompts, context length, output constraints, evaluation criteria, and application design.
 
-Toknix must not claim that two models are equivalent merely because they belong to the same tier.
-
-## 7. Sources and evaluation references
-
-- Microsoft Foundry: Model Benchmarks and Leaderboards.
-- Google DeepMind: Gemini Model Cards and Evaluation Methodology.
-- Anthropic: System Cards.
-- SWE-bench: Software engineering task evaluation.
-- LiveCodeBench: Contamination-resistant coding evaluation.
-- RAGAS: Evaluation framework for retrieval-augmented generation.
-
-## 8. Current implementation status
-
-The current cost engine uses conservative task-based tier restrictions.
-
-These restrictions are preliminary product assumptions. They must not be represented as benchmark-verified model equivalence.
-
-Future improvements should include:
-- Model-specific benchmark evidence.
-- Versioned evaluation records.
-- Workload-specific quality validation.
-- Clear explanations when evidence is incomplete.
+Toknix does not claim that a cheaper model is universally equivalent to a more capable model. Users should validate recommendations against representative production examples before switching models.
