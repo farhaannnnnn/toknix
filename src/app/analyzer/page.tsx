@@ -102,6 +102,86 @@ const [leadSpendBand, setLeadSpendBand] = useState("");
 const [leadSubmitting, setLeadSubmitting] = useState(false);
 const [leadMessage, setLeadMessage] = useState("");
 const [leadError, setLeadError] = useState("");
+  // AI workload assistant
+  const [aiDescription, setAiDescription] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiPreview, setAiPreview] = useState<
+    (Workload & {
+      inferredFields: string[];
+      assumptions: string[];
+    })[] | null
+  >(null);
+    // Convert plain-English descriptions into structured workloads.
+  const generateWorkloads = async () => {
+    setAiError("");
+    setAiPreview(null);
+
+    if (aiDescription.trim().length < 10) {
+      setAiError("Please describe your AI workload in more detail.");
+      return;
+    }
+
+    setAiLoading(true);
+
+    try {
+      const response = await fetch("/api/parse-workloads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          description: aiDescription,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error || "Unable to generate workloads."
+        );
+      }
+
+      setAiPreview(data.workloads);
+    } catch (error) {
+      setAiError(
+        error instanceof Error
+          ? error.message
+          : "AI parsing failed. Please use manual entry."
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  // Apply reviewed AI workloads to the existing analyzer.
+  const applyAIWorkloads = () => {
+    if (!aiPreview) return;
+
+    const convertedWorkloads: Workload[] = aiPreview.map(
+      (workload, index) => ({
+        id: Date.now() + index,
+        name: workload.name,
+        provider: workload.provider,
+        model: workload.model,
+        requests: workload.requests,
+        inputTokens: workload.inputTokens,
+        outputTokens: workload.outputTokens,
+        task: workload.task,
+        quality: workload.quality,
+        caching: workload.caching,
+        batch: workload.batch,
+      })
+    );
+
+    setWorkloads(convertedWorkloads);
+    setResults(null);
+    setCalculationError("");
+    setReportUrl("");
+    setAiPreview(null);
+    setAiDescription("");
+  };
 
   // Restore saved workloads after the component mounts.
   useEffect(() => {
@@ -410,6 +490,153 @@ const [leadError, setLeadError] = useState("");
             opportunities to reduce your AI infrastructure costs.
           </p>
         </div>
+                {/* AI Workload Assistant */}
+        <section className="mb-8 rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm">
+          <div className="mb-4">
+            <div className="flex items-center gap-2">
+              <Zap size={20} className="text-[#635BFF]" />
+              <h2 className="text-lg font-semibold text-slate-900">
+                AI Workload Assistant
+              </h2>
+              <span className="rounded-full bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700">
+                Gemini AI
+              </span>
+            </div>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Describe your AI usage in plain English. Gemini will
+              convert it into structured workloads for analysis.
+            </p>
+          </div>
+
+          <textarea
+            value={aiDescription}
+            onChange={(event) => setAiDescription(event.target.value)}
+            placeholder="Example: We use OpenAI for a customer support chatbot with 50,000 requests per month, 2,000 input tokens and 400 output tokens per request. Around 60% of prompts have repeated prefixes."
+            maxLength={4000}
+            rows={4}
+            className={inputClass}
+          />
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-slate-400">
+              {aiDescription.length}/4000 characters
+            </span>
+
+            <button
+              type="button"
+              onClick={generateWorkloads}
+              disabled={aiLoading || aiDescription.trim().length < 10}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#635BFF] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5148e5] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Zap size={16} />
+              {aiLoading ? "Analysing workload..." : "Generate Workloads"}
+            </button>
+          </div>
+
+          {aiError && (
+            <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {aiError}
+              <p className="mt-1 text-xs">
+                You can still enter workloads manually below.
+              </p>
+            </div>
+          )}
+
+          {aiPreview && (
+            <div className="mt-6 space-y-4 border-t border-slate-100 pt-5">
+              <h3 className="font-semibold text-slate-900">
+                Review generated workloads ({aiPreview.length})
+              </h3>
+
+              {aiPreview.map((workload, index) => (
+                <div
+                  key={index}
+                  className="rounded-xl border border-slate-200 p-4"
+                >
+                  <h4 className="font-medium text-slate-900">
+                    {workload.name}
+                  </h4>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-slate-400">Provider</p>
+                      <p className="font-medium">{workload.provider}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-400">Model</p>
+                      <p className="font-medium">{workload.model}</p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-400">Requests/month</p>
+                      <p className="font-medium">
+                        {workload.requests.toLocaleString()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-400">Input tokens</p>
+                      <p className="font-medium">
+                        {workload.inputTokens.toLocaleString()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-400">Output tokens</p>
+                      <p className="font-medium">
+                        {workload.outputTokens.toLocaleString()}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-slate-400">Task</p>
+                      <p className="font-medium">{workload.task}</p>
+                    </div>
+                  </div>
+
+                  {workload.inferredFields.length > 0 && (
+                    <div className="mt-4 rounded-lg bg-amber-50 p-3">
+                      <p className="text-xs font-semibold text-amber-800">
+                        AI-inferred fields
+                      </p>
+                      <p className="mt-1 text-xs text-amber-700">
+                        {workload.inferredFields.join(", ")}
+                      </p>
+                    </div>
+                  )}
+
+                  {workload.assumptions.length > 0 && (
+                    <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                      <p className="text-xs font-semibold text-slate-700">
+                        Assumptions
+                      </p>
+                      <ul className="mt-1 list-inside list-disc text-xs text-slate-600">
+                        {workload.assumptions.map((assumption, i) => (
+                          <li key={i}>{assumption}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={applyAIWorkloads}
+                className="w-full rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Use These Workloads
+              </button>
+
+              <p className="text-xs text-slate-500">
+                Review the generated values before applying them.
+                You can edit every field in the workload cards.
+              </p>
+            </div>
+          )}
+        </section>
 
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
