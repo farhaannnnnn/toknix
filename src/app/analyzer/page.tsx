@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -88,12 +87,21 @@ const formatCurrency = (amount: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
-
 export default function AnalyzerPage() {
-  const [workloads, setWorkloads] = useState<Workload[]>([createWorkload(1)]);
-  const [loaded, setLoaded] = useState(false);
-  const [results, setResults] = useState<WorkloadResult[] | null>(null);
-  const [calculationError, setCalculationError] = useState("");
+const [workloads, setWorkloads] = useState<Workload[]>([createWorkload(1)]);
+const [loaded, setLoaded] = useState(false);
+const [results, setResults] = useState<WorkloadResult[] | null>(null);
+const [calculationError, setCalculationError] = useState("");
+const [savingReport, setSavingReport] = useState(false);
+const [reportUrl, setReportUrl] = useState("");
+const [reportError, setReportError] = useState("");
+const [leadEmail, setLeadEmail] = useState("");
+const [leadCompany, setLeadCompany] = useState("");
+const [leadRole, setLeadRole] = useState("");
+const [leadSpendBand, setLeadSpendBand] = useState("");
+const [leadSubmitting, setLeadSubmitting] = useState(false);
+const [leadMessage, setLeadMessage] = useState("");
+const [leadError, setLeadError] = useState("");
 
   // Restore saved workloads after the component mounts.
   useEffect(() => {
@@ -168,9 +176,135 @@ export default function AnalyzerPage() {
     );
   };
 
+  // Submit lead information to the backend.
+  const submitLead = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setLeadSubmitting(true);
+    setLeadMessage("");
+    setLeadError("");
+
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: leadEmail.trim(),
+          company: leadCompany.trim() || undefined,
+          role: leadRole.trim() || undefined,
+          monthlySpendBand: leadSpendBand || undefined,
+        }),
+      });
+
+      const data: { message?: string; error?: string } =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to submit your information.");
+      }
+
+      setLeadMessage(
+        "Thanks! Your information has been submitted successfully."
+      );
+
+      setLeadEmail("");
+      setLeadCompany("");
+      setLeadRole("");
+      setLeadSpendBand("");
+    } catch (error) {
+      setLeadError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setLeadSubmitting(false);
+    }
+  };
+
+  // Create a public report from the latest calculated results.
+  const saveAndShareReport = async () => {
+    if (!results || !totals) {
+      setReportError("Calculate your workload costs first.");
+      return;
+    }
+
+    setSavingReport(true);
+    setReportError("");
+    setReportUrl("");
+
+    try {
+      const reportData = {
+        currentSpend: totals.currentSpend,
+        optimizedSpend: totals.optimizedSpend,
+        monthlySavings: totals.savings,
+        annualSavings: totals.annualSavings,
+        savingsPercentage:
+          totals.currentSpend > 0
+            ? (totals.savings / totals.currentSpend) * 100
+            : 0,
+        workloads: results.map((item) => {
+          const originalWorkload = workloads.find(
+            (workload) => workload.id === item.id
+          );
+
+          const recommendedAlternative = item.alternatives.find(
+            (alternative) =>
+              alternative.name === item.result.recommendedModel
+          );
+
+          return {
+            name: item.name,
+            provider:
+              recommendedAlternative?.provider ??
+              originalWorkload?.provider ??
+              "Unknown",
+            model: item.result.recommendedModel,
+            currentSpend: item.result.currentSpend,
+            optimizedSpend: item.result.optimizedSpend,
+            savings: item.result.savings,
+            explanation: item.result.explanation,
+          };
+        }),
+      };
+
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(reportData),
+      });
+
+      const data: {
+        reportUrl?: string;
+        error?: string;
+        message?: string;
+      } = await response.json();
+
+      if (!response.ok || !data.reportUrl) {
+        throw new Error(data.error || "Unable to create report.");
+      }
+
+      setReportUrl(`${window.location.origin}${data.reportUrl}`);
+    } catch (error) {
+      setReportError(
+        error instanceof Error
+          ? error.message
+          : "Unable to create your report."
+      );
+    } finally {
+      setSavingReport(false);
+    }
+  };
+
   // Calculate costs and the three cheapest eligible alternatives per workload.
   const calculateCosts = () => {
     setCalculationError("");
+    setReportUrl("");
+    setReportError("");
 
     try {
       const calculatedResults: WorkloadResult[] = workloads.map(
@@ -804,6 +938,159 @@ export default function AnalyzerPage() {
                 ))}
               </div>
             </div>
+            <div className="mt-10 rounded-2xl border border-indigo-100 bg-indigo-50 p-6">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Share this cost analysis
+              </h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Create a public link showing your workload costs and estimated
+                savings. Your lead contact details are not included.
+              </p>
+              <button
+                type="button"
+                onClick={saveAndShareReport}
+                disabled={savingReport}
+                className="mt-5 rounded-xl bg-[#635BFF] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5148e5] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingReport ? "Creating report..." : "Create shareable report"}
+              </button>
+
+              {reportError && (
+                <p role="alert" className="mt-3 text-sm text-red-600">
+                  {reportError}
+                </p>
+              )}
+
+              {reportUrl && (
+                <div className="mt-4 rounded-lg border border-indigo-100 bg-white p-4">
+                  <p className="text-sm font-medium text-green-700">
+                    Your public report is ready.
+                  </p>
+                  <a
+                    href={reportUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 block break-all text-sm text-indigo-700 underline"
+                  >
+                    {reportUrl}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(reportUrl);
+                      } catch {
+                        setReportError(
+                          "Could not copy the link. Select and copy it manually."
+                        );
+                      }
+                    }}
+                    className="mt-3 text-sm font-semibold text-indigo-700 hover:text-indigo-900"
+                  >
+                    Copy report link
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6">
+  <div className="mb-6">
+    <h3 className="text-xl font-semibold text-slate-900">
+      Get your cost optimization report
+    </h3>
+    <p className="mt-2 text-sm text-slate-500">
+      Leave your details to receive follow-up information about reducing
+      your LLM infrastructure costs.
+    </p>
+  </div>
+
+  <form onSubmit={submitLead} className="space-y-4">
+    <div>
+      <label htmlFor="lead-email" className={labelClass}>
+        Work email *
+      </label>
+      <input
+        id="lead-email"
+        type="email"
+        required
+        maxLength={254}
+        value={leadEmail}
+        onChange={(event) => setLeadEmail(event.target.value)}
+        placeholder="you@company.com"
+        className={inputClass}
+      />
+    </div>
+
+    <div>
+      <label htmlFor="lead-company" className={labelClass}>
+        Company (optional)
+      </label>
+      <input
+        id="lead-company"
+        type="text"
+        maxLength={120}
+        value={leadCompany}
+        onChange={(event) => setLeadCompany(event.target.value)}
+        placeholder="Your company"
+        className={inputClass}
+      />
+    </div>
+
+    <div>
+      <label htmlFor="lead-role" className={labelClass}>
+        Your role (optional)
+      </label>
+      <input
+        id="lead-role"
+        type="text"
+        maxLength={100}
+        value={leadRole}
+        onChange={(event) => setLeadRole(event.target.value)}
+        placeholder="e.g. Engineering Manager"
+        className={inputClass}
+      />
+    </div>
+
+    <div>
+      <label htmlFor="lead-spend" className={labelClass}>
+        Monthly LLM spend (optional)
+      </label>
+      <select
+        id="lead-spend"
+        value={leadSpendBand}
+        onChange={(event) => setLeadSpendBand(event.target.value)}
+        className={inputClass}
+      >
+        <option value="">Select spending range</option>
+        <option value="under_50">Under $50</option>
+        <option value="50_500">$50–$500</option>
+        <option value="500_1000">$500–$1,000</option>
+        <option value="1000_5000">$1,000–$5,000</option>
+        <option value="5000_plus">$5,000+</option>
+      </select>
+    </div>
+
+    <button
+      type="submit"
+      disabled={leadSubmitting}
+      className="w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {leadSubmitting ? "Submitting..." : "Submit details"}
+    </button>
+
+    {leadMessage && (
+      <p role="status" className="text-sm text-green-700">
+        {leadMessage}
+      </p>
+    )}
+
+    {leadError && (
+      <p role="alert" className="text-sm text-red-600">
+        {leadError}
+      </p>
+    )}
+  </form>
+</div>
 
             <p className="mt-6 text-xs leading-relaxed text-slate-400">
               Estimates are based on the pricing catalogue and workload
