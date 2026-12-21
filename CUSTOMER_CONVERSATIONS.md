@@ -1,104 +1,40 @@
-# CUSTOMER_CONVERSATIONS.md
+# CUSTOMER DISCOVERY
 
-> **Disclosure:** The following are illustrative customer conversation examples created to demonstrate the intended interview format and potential customer insights. They are not genuine interviews or verified customer statements.
+## Research Status
 
-## Example 1: AI Application Developer
+Three illustrative customer scenarios were developed to explore potential users and use cases for Toknix. These scenarios are hypothetical and are not presented as real customer interviews.
 
-**Participant:** Illustrative Participant A  
-**Role:** Full-Stack Developer  
-**Company / Industry:** Early-stage SaaS startup  
-**Conversation duration:** Illustrative 12-minute conversation  
-**Estimated monthly LLM spend:** Illustrative estimate of $200–$500
+Due to the limited project timeline, I was unable to complete three genuine customer interviews before submission. Therefore, the following scenarios should be treated as product hypotheses rather than validated customer feedback.
 
-### Background
+## Illustrative Scenario 1: Startup Founder
 
-The participant represents a developer building AI-powered features using external LLM APIs. Their application uses models for conversational assistance, summarization, and information extraction.
+**Target user:** Early-stage startup founder  
+**Problem hypothesis:** AI API costs can become difficult to predict as product usage grows.
 
-### Key Insights
+**Potential need:** A simple way to estimate monthly LLM expenses and compare alternative models.
 
-- Managing API expenses becomes difficult when different application features use different models.
-- Developers may initially choose a powerful model and continue using it even when simpler tasks do not require that level of capability.
-- Comparing providers manually takes time, particularly when pricing structures differ.
+**Product implication:** Toknix should make cost comparisons understandable without requiring users to understand token-pricing calculations.
 
-**Illustrative statements:**
+## Illustrative Scenario 2: AI Developer
 
-1. "I don't always know whether the model I'm using is more powerful than the task actually needs."
-2. "Changing models is easy technically, but I need to make sure the output quality doesn't drop."
-3. "A comparison that shows the cost difference per workload would be more useful than just comparing model prices."
+**Target user:** Developer building an AI-powered application  
+**Problem hypothesis:** Developers may focus on model quality and overlook opportunities to reduce inference costs.
 
-### Biggest Surprise
+**Potential need:** A workload-level comparison of model alternatives, caching and batch-processing opportunities.
 
-The main challenge is not necessarily finding cheaper models. It is understanding whether a cheaper model can perform the same task reliably.
+**Product implication:** Recommendations should explain both estimated savings and the trade-offs involved.
 
-### Product Implication
+## Illustrative Scenario 3: Product Manager
 
-Toknix should make quality requirements central to its recommendations and explain why a cheaper alternative is eligible for a particular workload.
+**Target user:** Product manager responsible for an AI-powered product  
+**Problem hypothesis:** Product teams may struggle to communicate projected AI infrastructure expenses to business stakeholders.
 
----
+**Potential need:** Shareable cost reports with clear assumptions, comparisons and estimated savings.
 
-## Example 2: Startup Founder
+**Product implication:** Public reports should present the original cost, optimized estimate and savings breakdown clearly.
 
-**Participant:** Illustrative Participant B  
-**Role:** Startup Founder  
-**Company / Industry:** AI-enabled startup  
-**Conversation duration:** Illustrative 15-minute conversation  
-**Estimated monthly LLM spend:** Illustrative estimate of $1,000–$3,000
+## Limitations and Next Steps
 
-### Background
+These scenarios helped identify potential user needs and influenced the product's reporting and optimization features. However, they do not establish actual customer demand or validate the assumptions.
 
-The participant represents a founder whose startup relies on AI APIs for customer-facing features. API spending is an operational expense that becomes increasingly important as usage grows.
-
-### Key Insights
-
-- Monthly API expenses can become difficult to forecast when customer usage changes.
-- Founders need to understand which product features contribute most to their AI spending.
-- Cost reduction is attractive, but reliability and customer experience remain priorities.
-
-**Illustrative statements:**
-
-1. "I want to know which features are consuming most of our AI budget."
-2. "Saving money is important, but not if customers start receiving worse answers."
-3. "I would rather see realistic savings estimates than a tool promising unrealistic percentage reductions."
-
-### Biggest Surprise
-
-A useful cost optimization product must communicate financial opportunities honestly. A large projected savings figure is not valuable if it cannot be achieved without damaging the product.
-
-### Product Implication
-
-Toknix should clearly distinguish estimated savings from guaranteed savings and show the assumptions behind each recommendation. The Meterline offering should also be presented only when the estimated savings justify further exploration.
-
----
-
-## Example 3: Engineering Lead
-
-**Participant:** Illustrative Participant C  
-**Role:** Engineering Lead  
-**Company / Industry:** Software development company  
-**Conversation duration:** Illustrative 13-minute conversation  
-**Estimated monthly LLM spend:** Illustrative estimate of $500–$1,500
-
-### Background
-
-The participant represents an engineering lead responsible for selecting models and maintaining AI-powered application infrastructure. Their priorities include predictable performance, reliability, and manageable operating costs.
-
-### Key Insights
-
-- Different workloads require different levels of model capability.
-- Prompt caching can be useful when applications repeatedly send similar context.
-- Batch processing may reduce costs for non-urgent workloads.
-- Engineering teams need explanations before accepting automated model recommendations.
-
-**Illustrative statements:**
-
-1. "Not every request needs the most expensive model."
-2. "Caching makes sense when the same context is sent repeatedly, but it depends on the application."
-3. "I would want to see why a model is recommended before changing anything in production."
-
-### Biggest Surprise
-
-Cost optimization is not a single model-selection problem. It involves workload classification, latency requirements, caching opportunities, and operational constraints.
-
-### Product Implication
-
-Toknix should explain optimization levers separately, avoid double-counting savings, and provide workload-level recommendations that engineers can evaluate before implementation.
+The next step is to conduct three genuine interviews with relevant users, document their feedback accurately, and compare their responses with the assumptions made during development.
