@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
-import { validateParsedWorkloads } from "@/lib/workload-parser-schema";
+import {
+  geminiResponseSchema,
+  validateParsedWorkloads,
+} from "@/lib/workload-parser-schema";
 import { rateLimit } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
@@ -199,9 +202,10 @@ ${validatedRequest.data.description}`,
         },
       ],
       config: {
-        responseMimeType: "application/json",
-        temperature: 0.1,
-        maxOutputTokens: 3000,
+       responseMimeType: "application/json",
+responseSchema: geminiResponseSchema,
+temperature: 0.1,
+maxOutputTokens: 3000,
       },
     });
 

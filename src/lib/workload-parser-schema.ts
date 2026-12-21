@@ -48,6 +48,65 @@ export const parsedResponseSchema = z.object({
     .max(MAX_WORKLOADS),
 });
 
+// JSON Schema supplied directly to Gemini.
+export const geminiResponseSchema = {
+  type: "OBJECT",
+  properties: {
+    workloads: {
+      type: "ARRAY",
+      minItems: 1,
+      maxItems: MAX_WORKLOADS,
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          provider: {
+            type: "STRING",
+            enum: ["OpenAI", "Anthropic", "Gemini", "Mistral", "DeepSeek", "Groq"],
+          },
+          model: { type: "STRING" },
+          requests: { type: "INTEGER" },
+          inputTokens: { type: "INTEGER" },
+          outputTokens: { type: "INTEGER" },
+          task: {
+            type: "STRING",
+            enum: ["chat", "classification", "summarization", "code", "rag", "agentic"],
+          },
+          quality: {
+            type: "STRING",
+            enum: ["frontier", "good", "cheapest"],
+          },
+          caching: { type: "NUMBER" },
+          batch: { type: "NUMBER" },
+          inferredFields: {
+            type: "ARRAY",
+            items: { type: "STRING" },
+          },
+          assumptions: {
+            type: "ARRAY",
+            items: { type: "STRING" },
+          },
+        },
+        required: [
+          "name",
+          "provider",
+          "model",
+          "requests",
+          "inputTokens",
+          "outputTokens",
+          "task",
+          "quality",
+          "caching",
+          "batch",
+          "inferredFields",
+          "assumptions",
+        ],
+      },
+    },
+  },
+  required: ["workloads"],
+};
+
 export function validateParsedWorkloads(input: unknown) {
   const normalizedOutput = Array.isArray(input)
     ? { workloads: input }
