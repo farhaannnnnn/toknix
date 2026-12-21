@@ -24,9 +24,9 @@ I therefore separated the responsibilities. Gemini handles natural-language unde
 
 This approach makes the financial calculations deterministic and testable. It also means users can calculate costs without depending on an AI API call.
 
-**[Replace this paragraph with the actual decision you reversed, if you changed a specific implementation during the week. Explain what your original approach was, what evidence changed your mind, and what you implemented instead.]**
+Another decision involved how optimization savings should be calculated. Rather than treating model downgrade, caching, batch processing, and committed-capacity discounts as independent discounts that could simply be added together, I implemented them as sequential cost calculations. This helps prevent the same portion of spending from being counted as savings multiple times.
 
-The larger lesson was that using AI throughout a product does not necessarily make the product better. Choosing where not to use AI can be just as important as choosing where to use it.
+The larger lesson was that using AI throughout a product does not necessarily make the product better. Choosing where not to use AI can be just as important as choosing where to use it. I learned that predictable calculations and clear validation are particularly important when a product provides financial estimates.
 
 ## 3. How My Intake Prompt Evolved
 
@@ -50,15 +50,15 @@ I used ChatGPT and Codex-assisted development during the project to understand i
 
 I found these tools particularly useful when working with unfamiliar integrations such as Supabase, Gemini API configuration, Resend, and Next.js API routes.
 
-However, I did not treat generated code as automatically correct. I inspected the implementation, ran TypeScript checks, linting, tests, and production builds, and manually tested important user flows.
+However, I did not treat generated code as automatically correct. I reviewed the implementation, checked whether it matched the existing architecture, and used TypeScript checks, linting, automated tests, and production builds to verify the results.
 
-One example was the Gemini extraction issue. An initial implementation assumed the model would always return an object containing a workloads array. Actual responses sometimes arrived as arrays. I identified the mismatch through server logs and corrected the normalization logic.
+One example was the cost-engine implementation. I needed to ensure that savings from model selection, prompt caching, batch processing, and committed-capacity discounts were calculated without double-counting. Instead of relying only on an AI-generated explanation, I examined the calculation flow and used automated tests to verify the behavior.
 
-I also used automated tests to verify cost-engine behavior, especially around caching, batch processing, model alternatives, and avoiding double-counting savings.
+Another example was resolving a TypeScript error identified by GitHub Actions in the root layout. I investigated the failing type reference and replaced it with a standard React node type. I then verified the change through local TypeScript checks and a production build.
 
-AI tools helped accelerate development, but decisions about architecture, financial calculation logic, database access, and final verification still required careful review.
+I also used AI tools to help structure documentation, but reviewed the content against the actual implementation rather than assuming every generated description was accurate.
 
-**[Confirm the exact tools you used and replace or expand this answer with one specific example of an AI-generated suggestion that you personally rejected or corrected.]**
+AI tools helped accelerate development, but decisions about architecture, financial calculation logic, database access, and final verification still required careful review. The main lesson was to use AI as a development assistant, not as a replacement for engineering judgment.
 
 ## 5. Self-Rating
 
