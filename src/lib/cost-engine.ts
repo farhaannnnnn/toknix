@@ -123,11 +123,17 @@ function findModel(
   provider: string,
   model: string,
 ): ModelPricing | undefined {
+  const normalize = (value: string) =>
+    value.toLowerCase().replace(/[\s_-]/g, "").trim();
+
+  const normalizedProvider = normalize(provider);
+  const normalizedModel = normalize(model);
+
   return pricingCatalog.find(
     (item) =>
-      item.provider.toLowerCase() === provider.toLowerCase() &&
-      (item.id.toLowerCase() === model.toLowerCase() ||
-        item.name.toLowerCase() === model.toLowerCase()),
+      normalize(item.provider) === normalizedProvider &&
+      (normalize(item.id) === normalizedModel ||
+        normalize(item.name) === normalizedModel),
   );
 }
 

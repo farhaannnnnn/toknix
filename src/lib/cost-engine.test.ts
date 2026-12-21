@@ -154,6 +154,26 @@ describe("Toknix Cost Engine", () => {
     );
   });
 
+  it.each(["GPT-4o", "gpt-4o"])(
+    "finds OpenAI GPT-4o pricing when the model is provided as %s",
+    (model) => {
+      const workload: WorkloadInput = {
+        ...sampleWorkload,
+        model,
+        requests: 50_000,
+        inputTokens: 2_000,
+        outputTokens: 500,
+      };
+
+      const result = calculateWorkloadCost(workload);
+
+      // 50,000 requests × (2,000 input tokens × $2.50/M
+      // + 500 output tokens × $10/M) = $500.
+      expect(result.currentSpend).toBeCloseTo(500, 8);
+      expect(result.currentModel).toBe("GPT-4o");
+    },
+  );
+
   // GEMINI LONG-CONTEXT PRICING TESTS
 
   it("uses standard Gemini 3.1 Pro pricing at exactly 200,000 input tokens", () => {

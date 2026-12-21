@@ -131,6 +131,20 @@ export const pricingCatalog: ModelPricing[] = [
     source: "https://developers.openai.com/api/docs/pricing",
     lastVerified: "2026-12-17",
   },
+  {
+  id: "gpt-4o",
+  name: "GPT-4o",
+  provider: "OpenAI",
+  inputPrice: 2.5,
+  outputPrice: 10,
+  cachedInputPrice: 1.25,
+  batchInputPrice: 1.25,
+  batchOutputPrice: 5,
+  tier: "frontier",
+  source: "https://developers.openai.com/api/docs/models/gpt-4o",
+  lastVerified: "2026-12-21",
+  notes: "Deprecated model. Retained for existing workload cost calculations.",
+},
 
   // ==========================================
   // ANTHROPIC

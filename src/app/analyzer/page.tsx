@@ -34,10 +34,12 @@ type Workload = {
 type WorkloadResult = {
   id: number;
   name: string;
-  result: CostBreakdown;
+  provider: string;
+  model: string;
+  result?: CostBreakdown;
   alternatives: ModelAlternative[];
+  error?: string;
 };
-
 type Totals = {
   currentSpend: number;
   optimizedSpend: number;
@@ -50,7 +52,12 @@ type Totals = {
 };
 
 const providers: Record<string, string[]> = {
-  OpenAI: ["GPT-6.3 Astra", "GPT-6.2 Sol", "GPT-6.1 Terra", "GPT-6 Luna"],
+OpenAI: [
+  "GPT-6.3 Astra",
+  "GPT-6.2 Sol",
+  "GPT-6.1 Terra",
+  "GPT-6 Luna",
+],
   Anthropic: [
     "Claude Opus 5.5",
     "Claude Sonnet 5.5",
@@ -184,25 +191,30 @@ const [leadError, setLeadError] = useState("");
   };
 
   // Restore saved workloads after the component mounts.
-  useEffect(() => {
-    const saved = localStorage.getItem("toknix-workloads");
+// Restore saved workloads after the component mounts.
+useEffect(() => {
+  const restoreWorkloads = () => {
+    try {
+      const saved = localStorage.getItem("toknix-workloads");
 
-    const frame = requestAnimationFrame(() => {
       if (saved) {
-        try {
-          const parsed: unknown = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setWorkloads(parsed as Workload[]);
-          }
-        } catch {
-          console.error("Could not restore saved workloads.");
+        const parsed: unknown = JSON.parse(saved);
+
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setWorkloads(parsed as Workload[]);
         }
       }
+    } catch (error) {
+      console.error("Could not restore saved workloads:", error);
+    } finally {
       setLoaded(true);
-    });
+    }
+  };
 
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  const frame = requestAnimationFrame(restoreWorkloads);
+
+  return () => cancelAnimationFrame(frame);
+}, []);
 
   // Persist workloads whenever they change.
   useEffect(() => {
@@ -325,29 +337,27 @@ const [leadError, setLeadError] = useState("");
           totals.currentSpend > 0
             ? (totals.savings / totals.currentSpend) * 100
             : 0,
-        workloads: results.map((item) => {
-          const originalWorkload = workloads.find(
-            (workload) => workload.id === item.id
-          );
+        workloads: results
+          .filter(
+            (item): item is WorkloadResult & { result: CostBreakdown } =>
+              Boolean(item.result)
+          )
+          .map((item) => {
+            const recommendedAlternative = item.alternatives.find(
+              (alternative) =>
+                alternative.name === item.result.recommendedModel
+            );
 
-          const recommendedAlternative = item.alternatives.find(
-            (alternative) =>
-              alternative.name === item.result.recommendedModel
-          );
-
-          return {
-            name: item.name,
-            provider:
-              recommendedAlternative?.provider ??
-              originalWorkload?.provider ??
-              "Unknown",
-            model: item.result.recommendedModel,
-            currentSpend: item.result.currentSpend,
-            optimizedSpend: item.result.optimizedSpend,
-            savings: item.result.savings,
-            explanation: item.result.explanation,
-          };
-        }),
+            return {
+              name: item.name,
+              provider: recommendedAlternative?.provider ?? item.provider,
+              model: item.result.recommendedModel,
+              currentSpend: item.result.currentSpend,
+              optimizedSpend: item.result.optimizedSpend,
+              savings: item.result.savings,
+              explanation: item.result.explanation,
+            };
+          }),
       };
 
       const response = await fetch("/api/reports", {
@@ -380,71 +390,107 @@ const [leadError, setLeadError] = useState("");
     }
   };
 
-  // Calculate costs and the three cheapest eligible alternatives per workload.
+  // Calculate each workload independently so unsupported models do not
+  // prevent supported workloads from being analysed.
   const calculateCosts = () => {
     setCalculationError("");
     setReportUrl("");
     setReportError("");
 
-    try {
-      const calculatedResults: WorkloadResult[] = workloads.map(
-        (workload) => {
-          const input: WorkloadInput = {
-            id: String(workload.id),
-            name: workload.name,
-            provider: workload.provider,
-            model: workload.model,
-            requests: workload.requests,
-            inputTokens: workload.inputTokens,
-            outputTokens: workload.outputTokens,
-            task: workload.task,
-            quality: workload.quality,
-            caching: workload.caching,
-            batch: workload.batch,
-            useMeterline: false,
-          };
+    const calculatedResults: WorkloadResult[] = workloads.map((workload) => {
+      const input: WorkloadInput = {
+        id: String(workload.id),
+        name: workload.name,
+        provider: workload.provider,
+        model: workload.model,
+        requests: workload.requests,
+        inputTokens: workload.inputTokens,
+        outputTokens: workload.outputTokens,
+        task: workload.task,
+        quality: workload.quality,
+        caching: workload.caching,
+        batch: workload.batch,
+        useMeterline: false,
+      };
 
-          return {
-            id: workload.id,
-            name: workload.name,
-            result: calculateWorkloadCost(input),
-            alternatives: getTopModelAlternatives(input),
-          };
+      try {
+        const result = calculateWorkloadCost(input);
+        let alternatives: ModelAlternative[] = [];
+
+        try {
+          alternatives = getTopModelAlternatives(input);
+        } catch (alternativeError) {
+          console.warn(
+            `Could not calculate alternatives for ${workload.provider} / ${workload.model}:`,
+            alternativeError
+          );
         }
-      );
 
-      setResults(calculatedResults);
+        return {
+          id: workload.id,
+          name: workload.name,
+          provider: workload.provider,
+          model: workload.model,
+          result,
+          alternatives,
+        };
+      } catch (error) {
+        console.warn(
+          `Could not calculate pricing for ${workload.provider} / ${workload.model}:`,
+          error
+        );
 
-      requestAnimationFrame(() => {
-        document
-          .getElementById("results")
-          ?.scrollIntoView({ behavior: "smooth" });
-      });
-    } catch (error) {
-      console.error("Cost calculation failed:", error);
+        return {
+          id: workload.id,
+          name: workload.name,
+          provider: workload.provider,
+          model: workload.model,
+          alternatives: [],
+          error:
+            error instanceof Error
+              ? error.message
+              : "Pricing is unavailable for this model.",
+        };
+      }
+    });
+
+    setResults(calculatedResults);
+
+    const failedCount = calculatedResults.filter(
+      (item) => !item.result
+    ).length;
+
+    if (failedCount > 0) {
       setCalculationError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while calculating costs."
+        `${failedCount} workload(s) could not be priced. Their costs are excluded from the totals.`
       );
-      setResults(null);
     }
+
+    requestAnimationFrame(() => {
+      document
+        .getElementById("results")
+        ?.scrollIntoView({ behavior: "smooth" });
+    });
   };
 
   // Aggregate the individual workload results.
   const totals: Totals | null = results
     ? results.reduce<Totals>(
-        (total, item) => ({
-          currentSpend: total.currentSpend + item.result.currentSpend,
-          optimizedSpend: total.optimizedSpend + item.result.optimizedSpend,
-          savings: total.savings + item.result.savings,
-          annualSavings: total.annualSavings + item.result.annualSavings,
-          modelSavings: total.modelSavings + item.result.modelSavings,
-          cachingSavings: total.cachingSavings + item.result.cachingSavings,
-          batchSavings: total.batchSavings + item.result.batchSavings,
-          meterlineSavings:
-            total.meterlineSavings + item.result.meterlineSavings,
-        }),
+        (total, item) => {
+          if (!item.result) return total;
+
+          return {
+            currentSpend: total.currentSpend + item.result.currentSpend,
+            optimizedSpend: total.optimizedSpend + item.result.optimizedSpend,
+            savings: total.savings + item.result.savings,
+            annualSavings: total.annualSavings + item.result.annualSavings,
+            modelSavings: total.modelSavings + item.result.modelSavings,
+            cachingSavings: total.cachingSavings + item.result.cachingSavings,
+            batchSavings: total.batchSavings + item.result.batchSavings,
+            meterlineSavings:
+              total.meterlineSavings + item.result.meterlineSavings,
+          };
+        },
         {
           currentSpend: 0,
           optimizedSpend: 0,
@@ -457,14 +503,6 @@ const [leadError, setLeadError] = useState("");
         }
       )
     : null;
-
-  if (!loaded) {
-    return (
-      <main className="min-h-screen bg-[#F8FAFC] p-10">
-        Loading your workloads...
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] px-5 py-10 sm:px-8">
@@ -939,7 +977,7 @@ const [leadError, setLeadError] = useState("");
           </button>
 
           {calculationError && (
-            <p className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+            <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
               {calculationError}
             </p>
           )}
@@ -1047,6 +1085,21 @@ const [leadError, setLeadError] = useState("");
                     key={item.id}
                     className="rounded-2xl border border-slate-200 bg-white p-6"
                   >
+                    {!item.result ? (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+                        <h4 className="font-semibold text-amber-950">
+                          {item.name}
+                        </h4>
+                        <p className="mt-1 text-sm text-amber-800">
+                          Pricing is unavailable for {item.provider} / {item.model}.
+                        </p>
+                        <p className="mt-2 text-xs text-amber-700">
+                          {item.error ?? "This model is not currently available in the Toknix pricing catalogue."}
+                          {" "}This workload is excluded from the cost totals and shareable report.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                       <div>
                         <h4 className="font-semibold text-slate-900">
@@ -1161,6 +1214,8 @@ const [leadError, setLeadError] = useState("");
                           </p>
                         </div>
                       )}
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1176,7 +1231,9 @@ const [leadError, setLeadError] = useState("");
               <button
                 type="button"
                 onClick={saveAndShareReport}
-                disabled={savingReport}
+                disabled={
+                  savingReport || !results.some((item) => Boolean(item.result))
+                }
                 className="mt-5 rounded-xl bg-[#635BFF] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#5148e5] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {savingReport ? "Creating report..." : "Create shareable report"}
