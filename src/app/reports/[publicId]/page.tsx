@@ -10,9 +10,15 @@ type WorkloadReport = {
   name: string;
   provider: string;
   model: string;
+  currentModel?: string;
+  recommendationType?: "downgrade" | "routing" | "none";
   currentSpend: number;
   optimizedSpend: number;
   savings: number;
+  modelSavings?: number;
+  cachingSavings?: number;
+  batchSavings?: number;
+  meterlineSavings?: number;
   explanation: string;
 };
 
@@ -23,6 +29,10 @@ type ReportData = {
   annualSavings: number;
   savingsPercentage: number;
   workloads: WorkloadReport[];
+    modelSavings?: number;
+  cachingSavings?: number;
+  batchSavings?: number;
+  meterlineSavings?: number;
 };
 
 const formatCurrency = (value: number) =>
@@ -143,6 +153,103 @@ export default async function PublicReportPage({
             </p>
           </div>
         </section>
+                {/* Visual cost comparison */}
+        <section className="mb-10 rounded-3xl border border-white/10 bg-white/[0.03] p-7 sm:p-8">
+          <h2 className="text-xl font-semibold">Monthly cost comparison</h2>
+          <p className="mt-2 text-sm text-slate-400">
+            See how the recommended optimizations reduce your estimated spending.
+          </p>
+
+          <div className="mt-7 space-y-6">
+            <div>
+              <div className="mb-2 flex justify-between text-sm">
+                <span className="text-slate-300">Current spend</span>
+                <span>{formatCurrency(report.currentSpend)}</span>
+              </div>
+              <div className="h-4 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-slate-400"
+                  style={{
+                    width: `${
+                      report.currentSpend > 0
+                        ? 100
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex justify-between text-sm">
+                <span className="text-emerald-400">Optimized spend</span>
+                <span>{formatCurrency(report.optimizedSpend)}</span>
+              </div>
+              <div className="h-4 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-emerald-400"
+                  style={{
+                    width: `${
+                      report.currentSpend > 0
+                        ? Math.min(
+                            100,
+                            (report.optimizedSpend / report.currentSpend) * 100
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 border-t border-white/10 pt-5 text-sm text-slate-400">
+            Estimated reduction of{" "}
+            <span className="font-semibold text-emerald-400">
+              {report.savingsPercentage.toFixed(1)}%
+            </span>{" "}
+            in monthly LLM spending.
+          </div>
+        </section>
+
+        {/* Savings breakdown */}
+        <section className="mb-10">
+          <h2 className="text-xl font-semibold">Where your savings come from</h2>
+          <p className="mt-2 text-sm text-slate-400">
+            Estimated contribution from each optimization strategy.
+          </p>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                label: "Model optimization",
+                value: report.modelSavings ?? 0,
+              },
+              {
+                label: "Prompt caching",
+                value: report.cachingSavings ?? 0,
+              },
+              {
+                label: "Batch processing",
+                value: report.batchSavings ?? 0,
+              },
+              {
+                label: "Meterline discount",
+                value: report.meterlineSavings ?? 0,
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"
+              >
+                <p className="text-sm text-slate-400">{item.label}</p>
+                <p className="mt-3 text-2xl font-semibold text-emerald-400">
+                  {formatCurrency(item.value)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* Workload breakdown */}
         <section>
@@ -170,6 +277,28 @@ export default async function PublicReportPage({
                     <p className="mt-1 text-sm text-slate-400">
                       {workload.provider} · {workload.model}
                     </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+  <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-400">
+    Recommended model
+  </span>
+
+  {workload.recommendationType && (
+    <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
+      {workload.recommendationType === "downgrade"
+        ? "Model downgrade"
+        : workload.recommendationType === "routing"
+          ? "Provider routing"
+          : "Keep current model"}
+    </span>
+  )}
+</div>
+
+{workload.currentModel &&
+  workload.currentModel !== workload.model && (
+    <p className="mt-3 text-xs text-slate-500">
+      Original model: {workload.currentModel}
+    </p>
+  )}
                   </div>
 
                   <div className="sm:text-right">
@@ -205,6 +334,24 @@ export default async function PublicReportPage({
             ))}
           </div>
         </section>
+        {/* Analyze another workload */}
+<section className="mb-12 rounded-3xl border border-emerald-400/20 bg-emerald-400/[0.06] p-8 text-center">
+  <h2 className="text-2xl font-semibold">
+    Ready to optimize another workload?
+  </h2>
+
+  <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-400">
+    Analyze your AI infrastructure, discover cost-saving opportunities,
+    and make every token count.
+  </p>
+
+  <Link
+    href="/analyzer"
+    className="mt-6 inline-flex rounded-xl bg-emerald-400 px-6 py-3 text-sm font-semibold text-[#080B12] transition hover:bg-emerald-300"
+  >
+    Analyze another workload →
+  </Link>
+</section>
 
         {/* Disclaimer */}
         <footer className="mt-12 border-t border-white/10 pt-6">

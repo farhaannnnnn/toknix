@@ -328,37 +328,50 @@ useEffect(() => {
     setReportUrl("");
 
     try {
-      const reportData = {
-        currentSpend: totals.currentSpend,
-        optimizedSpend: totals.optimizedSpend,
-        monthlySavings: totals.savings,
-        annualSavings: totals.annualSavings,
-        savingsPercentage:
-          totals.currentSpend > 0
-            ? (totals.savings / totals.currentSpend) * 100
-            : 0,
-        workloads: results
-          .filter(
-            (item): item is WorkloadResult & { result: CostBreakdown } =>
-              Boolean(item.result)
-          )
-          .map((item) => {
-            const recommendedAlternative = item.alternatives.find(
-              (alternative) =>
-                alternative.name === item.result.recommendedModel
-            );
+  const reportData = {
+    currentSpend: totals.currentSpend,
+    optimizedSpend: totals.optimizedSpend,
+    monthlySavings: totals.savings,
+    annualSavings: totals.annualSavings,
 
-            return {
-              name: item.name,
-              provider: recommendedAlternative?.provider ?? item.provider,
-              model: item.result.recommendedModel,
-              currentSpend: item.result.currentSpend,
-              optimizedSpend: item.result.optimizedSpend,
-              savings: item.result.savings,
-              explanation: item.result.explanation,
-            };
-          }),
-      };
+    savingsPercentage:
+      totals.currentSpend > 0
+        ? (totals.savings / totals.currentSpend) * 100
+        : 0,
+
+    modelSavings: totals.modelSavings,
+    cachingSavings: totals.cachingSavings,
+    batchSavings: totals.batchSavings,
+    meterlineSavings: totals.meterlineSavings,
+
+    workloads: results
+      .filter(
+        (item): item is WorkloadResult & { result: CostBreakdown } =>
+          Boolean(item.result)
+      )
+      .map((item) => {
+        const recommendedAlternative = item.alternatives.find(
+          (alternative) =>
+            alternative.name === item.result.recommendedModel
+        );
+
+        return {
+          name: item.name,
+          provider: recommendedAlternative?.provider ?? item.provider,
+          model: item.result.recommendedModel,
+          currentModel: item.result.currentModel,
+          recommendationType: item.result.recommendationType,
+          modelSavings: item.result.modelSavings,
+          cachingSavings: item.result.cachingSavings,
+          batchSavings: item.result.batchSavings,
+          meterlineSavings: item.result.meterlineSavings,
+          currentSpend: item.result.currentSpend,
+          optimizedSpend: item.result.optimizedSpend,
+          savings: item.result.savings,
+          explanation: item.result.explanation,
+        };
+      }),
+  };
 
       const response = await fetch("/api/reports", {
         method: "POST",
